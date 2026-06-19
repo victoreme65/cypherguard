@@ -24,7 +24,7 @@ import {
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useCollection, useFirestore } from '@/firebase';
-import { collection, query, orderBy, limit, addDoc, doc, setDoc, getDoc } from 'firebase/firestore';
+import { collection, query, orderBy, limit, addDoc, doc, setDoc, updateDoc, increment } from 'firebase/firestore';
 import { useMemoFirebase } from '@/firebase/firestore/use-collection';
 import { errorEmitter } from '@/firebase/error-emitter';
 import { FirestorePermissionError } from '@/firebase/errors';
@@ -38,15 +38,6 @@ const EXPLORER_BASE_URLS: Record<string, string> = {
   KAS: 'https://explorer.kaspa.org/txs/',
   ETH: 'https://etherscan.io/tx/'
 };
-
-interface BalanceInfo {
-  balance: number;
-  paid: number;
-  total_income: number;
-  yesterday_income: number;
-  estimated_today_income: number;
-  immature_balance: number;
-}
 
 export default function EarningsHub() {
   const [isSyncing, setIsSyncing] = useState(false);
@@ -73,7 +64,7 @@ export default function EarningsHub() {
 
   // Derive stats from live DB data
   const stats = React.useMemo(() => {
-    const totalBalance = dbWallets?.reduce((acc, w) => acc + parseFloat(w.balance || '0'), 0) || 0;
+    const totalBalance = dbWallets?.reduce((acc, w) => acc + (w.balance || 0), 0) || 0;
     const totalRewards = dbRewards?.reduce((acc, r) => acc + parseFloat(r.amount || '0'), 0) || 0;
     return {
       balance: totalBalance,
@@ -88,51 +79,40 @@ export default function EarningsHub() {
   const handleSettleReward = useCallback(async (reward: any) => {
     if (!firestore || reward.status !== 'verified') return;
 
-    // Settle to the specific asset wallet record
     const walletId = `${MASTER_ADDRESS}_${reward.asset}`;
     const walletRef = doc(firestore, 'wallets', walletId);
     const rewardRef = doc(firestore, 'rewards', reward.id);
+    const rewardAmount = parseFloat(reward.amount || '0');
 
-    // Atomic update or create wallet record
-    getDoc(walletRef).then((snap) => {
-      const currentBalance = snap.exists() ? parseFloat(snap.data().balance || '0') : 0;
-      const rewardAmount = parseFloat(reward.amount || '0');
-      const newBalance = (currentBalance + rewardAmount).toFixed(8);
-
-      const walletData = {
-        address: MASTER_ADDRESS,
-        network: reward.asset,
-        label: `${reward.asset} Vault`,
-        balance: newBalance,
-        lastSynced: new Date().toISOString(),
-        isMaster: reward.asset === 'ETH'
-      };
-
-      setDoc(walletRef, walletData, { merge: true })
-        .catch(async (err) => {
-          errorEmitter.emit('permission-error', new FirestorePermissionError({
-            path: walletRef.path,
-            operation: 'write',
-            requestResourceData: walletData
-          }));
-        });
-
-      updateDoc(rewardRef, { 
-        status: 'settled',
-        onchain_time: Date.now()
-      }).catch(async (err) => {
+    // Atomic update: avoid reading current balance (getDoc) to prevent permission errors
+    setDoc(walletRef, {
+      address: MASTER_ADDRESS,
+      network: reward.asset,
+      label: `${reward.asset} Vault`,
+      balance: increment(rewardAmount),
+      lastSynced: new Date().toISOString(),
+      isMaster: reward.asset === 'ETH'
+    }, { merge: true })
+      .catch(async (err) => {
         errorEmitter.emit('permission-error', new FirestorePermissionError({
-          path: rewardRef.path,
-          operation: 'update',
-          requestResourceData: { status: 'settled' }
+          path: walletRef.path,
+          operation: 'write',
+          requestResourceData: { balance: rewardAmount }
         }));
       });
+
+    updateDoc(rewardRef, { 
+      status: 'settled',
+      onchain_time: Date.now()
     }).catch(async (err) => {
-      // Permission error handled by listener if standard
+      errorEmitter.emit('permission-error', new FirestorePermissionError({
+        path: rewardRef.path,
+        operation: 'update',
+        requestResourceData: { status: 'settled' }
+      }));
     });
   }, [firestore]);
 
-  // Production API Pulse: F2Pool v2 Endpoint Simulation
   const executeRewardPulse = useCallback(async () => {
     if (!firestore) return;
 
@@ -372,6 +352,3 @@ export default function EarningsHub() {
     </AppLayout>
   );
 }
-
-// Helper for atomic updates
-import { updateDoc } from 'firebase/firestore';

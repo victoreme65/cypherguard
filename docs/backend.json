@@ -9,7 +9,7 @@
         "address": { "type": "string", "description": "The public blockchain address." },
         "network": { "type": "string", "enum": ["BTC", "LTC", "DOGE", "XMR", "KAS", "ETH", "SOL"], "description": "The network the wallet belongs to." },
         "label": { "type": "string", "description": "A user-defined name for the wallet." },
-        "balance": { "type": "string", "description": "Current verified balance." },
+        "balance": { "type": "number", "description": "Current verified balance." },
         "lastSynced": { "type": "string", "format": "date-time" },
         "isMaster": { "type": "boolean", "description": "Whether this is the primary account linked via mnemonic." }
       },

@@ -54,7 +54,7 @@ export default function Dashboard() {
         address: MASTER_ADDRESS,
         network: 'ETH',
         label: 'ETH Master Vault',
-        balance: '0.0000', 
+        balance: 0, 
         lastSynced: new Date().toISOString(),
         isMaster: true
       };
@@ -69,7 +69,7 @@ export default function Dashboard() {
     }
   }, [firestore, dbWallets]);
 
-  const totalBalance = dbWallets?.reduce((acc, wallet) => acc + parseFloat(wallet.balance || '0'), 0) || 0;
+  const totalBalance = dbWallets?.reduce((acc, wallet) => acc + (wallet.balance || 0), 0) || 0;
 
   const chartData = React.useMemo(() => {
     if (!dbRewards || dbRewards.length === 0) {
@@ -198,11 +198,10 @@ export default function Dashboard() {
                           )}>
                             {wallet.network?.slice(0, 2)}
                           </div>
-                          <div>
-                            <p className="font-bold text-base flex items-center gap-2">
-                              {wallet.label}
-                            </p>
-                            <p className="text-xs text-muted-foreground font-code truncate max-w-[280px] opacity-70">{wallet.address}</p>
+                          <div className="font-bold text-base flex items-center gap-2">
+                            {wallet.label} {wallet.isMaster && (
+                              <Badge className="text-[9px] h-4 bg-green-500/10 text-green-500 border-green-500/20 px-1.5 uppercase font-black">Master</Badge>
+                            )}
                           </div>
                         </div>
                       </td>
@@ -210,7 +209,7 @@ export default function Dashboard() {
                         <Badge variant="outline" className="text-[10px] rounded-lg uppercase border-border/50 px-3 py-1 font-bold">{wallet.network} MAINNET</Badge>
                       </td>
                       <td className="px-8 py-5 font-code text-base font-bold text-accent">
-                        {parseFloat(wallet.balance).toFixed(6)} <span className="text-[10px] opacity-60 ml-1">{wallet.network}</span>
+                        {(wallet.balance || 0).toFixed(6)} <span className="text-[10px] opacity-60 ml-1">{wallet.network}</span>
                       </td>
                       <td className="px-8 py-5 text-right">
                         <ShieldCheck className="w-5 h-5 text-green-500 inline" />
