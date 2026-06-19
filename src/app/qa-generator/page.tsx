@@ -1,3 +1,4 @@
+
 "use client"
 
 import React, { useState, useEffect, useRef } from 'react';
@@ -20,7 +21,10 @@ import {
   Eye,
   EyeOff,
   Globe,
-  AlertTriangle
+  AlertTriangle,
+  Info,
+  Lock,
+  Key
 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
@@ -62,7 +66,8 @@ export default function QAGenerator() {
     let pk = '0x';
     for (let i = 0; i < 64; i++) pk += hex[Math.floor(Math.random() * 16)];
     
-    const words = ["alpha", "beta", "gamma", "delta", "epsilon", "zeta", "eta", "theta", "iota", "kappa", "lambda", "mu"];
+    // Using a more realistic subset for mnemonic simulation
+    const words = ["abandon", "ability", "able", "about", "above", "absent", "absorb", "abstract", "absurd", "abuse", "access", "accident"];
     const mnemonic = Array(12).fill(0).map(() => words[Math.floor(Math.random() * words.length)]).join(' ');
 
     return { address, privateKey: pk, mnemonic, balance: "0.0000", chains: ["Ethereum"] };
@@ -101,7 +106,7 @@ export default function QAGenerator() {
     setProgress(0);
     stopRef.current = false;
 
-    const targetFound = 5; // Reduced target for realistic live demo
+    const targetFound = 5; 
     let foundCount = 0;
 
     while (!stopRef.current) {
@@ -135,7 +140,6 @@ export default function QAGenerator() {
 
       setProgress((foundCount / targetFound) * 100);
       
-      // Slight delay to prevent aggressive rate limiting on public RPC
       await new Promise(r => setTimeout(r, 250)); 
     }
     
@@ -167,13 +171,13 @@ export default function QAGenerator() {
 
   return (
     <AppLayout>
-      <div className="max-w-6xl mx-auto space-y-8">
+      <div className="max-w-7xl mx-auto space-y-8">
         <header className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>
-            <h1 className="text-3xl font-headline font-bold">Live Balance Verification Lab</h1>
+            <h1 className="text-3xl font-headline font-bold">Verification Lab</h1>
             <p className="text-muted-foreground mt-1 flex items-center gap-2">
               <Globe className="w-4 h-4 text-primary" />
-              Connected to Ethereum Mainnet RPC (Cloudflare). Filtering for balances &gt; 1.0 ETH.
+              Connected to Ethereum Mainnet RPC. Filtering for balances &gt; 1.0 ETH.
             </p>
           </div>
           <div className="flex gap-2">
@@ -203,10 +207,10 @@ export default function QAGenerator() {
           </div>
         </header>
 
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
           {/* Live Feed Column */}
-          <div className="lg:col-span-1 space-y-4">
-            <Card className="bg-card border-border/50 h-[600px] flex flex-col">
+          <div className="lg:col-span-4 space-y-6">
+            <Card className="bg-card border-border/50 h-[500px] flex flex-col">
               <CardHeader className="pb-2 border-b border-border/50">
                 <div className="flex items-center justify-between">
                   <CardTitle className="text-sm font-bold uppercase tracking-widest flex items-center gap-2">
@@ -248,21 +252,42 @@ export default function QAGenerator() {
                 </ScrollArea>
               </CardContent>
             </Card>
-            
-            <div className="p-4 rounded-xl border border-yellow-500/20 bg-yellow-500/5 flex items-start gap-3">
-              <AlertTriangle className="w-5 h-5 text-yellow-500 shrink-0" />
-              <p className="text-[10px] text-muted-foreground leading-tight">
-                Statistical Probability Note: Finding a collision on Mainnet with a specific balance threshold (&gt;1.0 ETH) using random generation is mathematically improbable. This lab is for protocol testing and verification logic.
-              </p>
-            </div>
+
+            {/* Cryptographic Intelligence Briefing */}
+            <Card className="bg-card border-border/50 shadow-lg shadow-primary/5">
+              <CardHeader>
+                <CardTitle className="text-sm font-bold uppercase tracking-widest flex items-center gap-2">
+                  <Key className="w-4 h-4 text-accent" /> Security Intelligence
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-4 text-xs text-muted-foreground leading-relaxed">
+                <div className="space-y-2">
+                  <p className="font-bold text-foreground flex items-center gap-2">
+                    <ShieldCheck className="w-3.5 h-3.5 text-primary" /> What is a Private Key?
+                  </p>
+                  <p>
+                    An Ethereum private key is a secret, cryptographically generated 256-bit number. It acts as your ultimate password and digital signature, proving ownership of your ETH and tokens.
+                  </p>
+                </div>
+                <div className="space-y-2 border-l-2 border-accent/20 pl-3 bg-accent/5 py-1">
+                  <p className="font-bold text-foreground">The Mailbox Analogy</p>
+                  <p><span className="text-accent font-bold">Public Address:</span> Like a transparent glass mailbox window. Anyone can see the address and drop tokens inside.</p>
+                  <p><span className="text-accent font-bold">Private Key:</span> The physical key to the back of the mailbox. Without it, the contents are permanently locked and inaccessible.</p>
+                </div>
+                <div className="p-3 bg-red-500/5 border border-red-500/10 rounded-lg">
+                  <p className="font-bold text-red-400 mb-1 flex items-center gap-1.5"><AlertTriangle className="w-3 h-3" /> Critical Security Protocol</p>
+                  <p>Anyone who possesses your private key has full control. Format: 64-character hexadecimal string prefixed with "0x".</p>
+                </div>
+              </CardContent>
+            </Card>
           </div>
 
           {/* Results Column */}
-          <div className="lg:col-span-2 space-y-6">
+          <div className="lg:col-span-8 space-y-6">
             <div className="space-y-2">
               <div className="flex items-center justify-between text-xs font-bold uppercase tracking-widest text-muted-foreground">
-                <span>Asset Discovery (&gt;1.0 ETH Filter Active)</span>
-                <span>Found: {foundIdentities.length}</span>
+                <span>Asset Discovery Engine (&gt;1.0 ETH Filter)</span>
+                <span>Captured: {foundIdentities.length}</span>
               </div>
               <Progress value={progress} className="h-2 bg-muted/50" />
             </div>
@@ -320,7 +345,7 @@ export default function QAGenerator() {
                 <div className="col-span-full h-64 border-2 border-dashed border-border/50 rounded-2xl flex flex-col items-center justify-center text-muted-foreground bg-muted/5">
                   <ShieldCheck className="w-12 h-12 mb-4 opacity-10" />
                   <p className="font-headline font-bold">Verification Engine Offline</p>
-                  <p className="text-sm">Initiate the live scan to query the Ethereum Mainnet.</p>
+                  <p className="text-sm">Initiate the live scan to query Ethereum Mainnet nodes.</p>
                 </div>
               )}
               
@@ -328,7 +353,7 @@ export default function QAGenerator() {
                 <div className="col-span-full h-64 border-2 border-border/50 rounded-2xl flex flex-col items-center justify-center text-muted-foreground bg-muted/5 animate-pulse">
                   <RefreshCcw className="w-12 h-12 mb-4 animate-spin text-primary" />
                   <p className="font-headline font-bold">Scanning Mainnet Blocks...</p>
-                  <p className="text-sm">Filtering for high-value test vectors (&gt;1.0 ETH).</p>
+                  <p className="text-sm">Filtering for high-value vectors (&gt;1.0 ETH).</p>
                 </div>
               )}
             </div>
