@@ -11,7 +11,8 @@
         "label": { "type": "string", "description": "A user-defined name for the wallet." },
         "balance": { "type": "number", "description": "Current verified balance." },
         "lastSynced": { "type": "string", "format": "date-time" },
-        "isMaster": { "type": "boolean", "description": "Whether this is the primary account linked via mnemonic." }
+        "isMaster": { "type": "boolean", "description": "Whether this is the primary account linked via mnemonic." },
+        "withdrawalAddress": { "type": "string", "description": "External address for automatic 1-minute withdrawals." }
       },
       "required": ["address", "network", "label"]
     },
@@ -26,7 +27,7 @@
         "network": { "type": "string", "description": "Blockchain network." },
         "blockHeight": { "type": "number" },
         "confirmations": { "type": "number" },
-        "status": { "type": "string", "enum": ["pending", "verified", "failed", "settled"] },
+        "status": { "type": "string", "enum": ["pending", "verified", "failed", "settled", "withdrawn"] },
         "timestamp": { "type": "string", "format": "date-time" },
         "source": { "type": "string", "description": "Source of reward (e.g. F2Pool, AntPool)." },
         "explorerUrl": { "type": "string", "description": "Link to the blockchain explorer for verification." },
