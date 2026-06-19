@@ -25,9 +25,11 @@
         "asset": { "type": "string", "description": "The asset symbol (e.g. BTC)." },
         "network": { "type": "string", "description": "Blockchain network." },
         "blockHeight": { "type": "number" },
+        "confirmations": { "type": "number" },
         "status": { "type": "string", "enum": ["pending", "verified", "failed", "settled"] },
         "timestamp": { "type": "string", "format": "date-time" },
-        "source": { "type": "string", "description": "Source of reward (e.g. Mining Pool, Staking)." },
+        "source": { "type": "string", "description": "Source of reward (e.g. F2Pool, AntPool)." },
+        "explorerUrl": { "type": "string", "description": "Link to the blockchain explorer for verification." },
         "walletId": { "type": "string", "description": "The ID of the wallet this reward belongs to." }
       },
       "required": ["transactionHash", "amount", "asset", "network", "status"]
