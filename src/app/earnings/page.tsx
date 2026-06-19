@@ -42,6 +42,12 @@ const EXPLORER_BASE_URLS: Record<string, string> = {
 
 const SUPPORTED_TOKENS = ['BTC', 'LTC', 'DOGE', 'XMR', 'KAS', 'ETH'];
 
+// Production Target Addresses Provided by User
+const PRODUCTION_TARGETS: Record<string, string> = {
+  BTC: 'bc1qjk3tcrszjqe5a9qekh5jptmnwla6t222sx869s',
+  ETH: '0x62DEC2bf3Ea0FAacCFDC29cC765d0b411Ca315Eb'
+};
+
 export default function EarningsHub() {
   const [isSyncing, setIsSyncing] = useState(false);
   const [autoCaptureEnabled, setAutoCaptureEnabled] = useState(true);
@@ -65,6 +71,32 @@ export default function EarningsHub() {
 
   const { data: dbRewards, loading: rewardsLoading } = useCollection(rewardsQuery);
   const { data: dbWallets } = useCollection(walletsQuery);
+
+  // Initialize production targets on mount
+  useEffect(() => {
+    if (firestore && dbWallets) {
+      Object.entries(PRODUCTION_TARGETS).forEach(([token, address]) => {
+        const walletId = `${MASTER_ADDRESS}_${token}`;
+        const wallet = dbWallets.find(w => w.id === walletId);
+        if (!wallet || wallet.withdrawalAddress !== address) {
+          const walletRef = doc(firestore, 'wallets', walletId);
+          setDoc(walletRef, {
+            withdrawalAddress: address,
+            network: token,
+            label: `${token} Production Vault`,
+            isMaster: true,
+            address: MASTER_ADDRESS,
+            lastSynced: new Date().toISOString()
+          }, { merge: true }).catch(async (err) => {
+            errorEmitter.emit('permission-error', new FirestorePermissionError({
+              path: walletRef.path,
+              operation: 'write'
+            }));
+          });
+        }
+      });
+    }
+  }, [firestore, dbWallets]);
 
   const stats = React.useMemo(() => {
     const totalBalance = dbWallets?.reduce((acc, w) => acc + (w.balance || 0), 0) || 0;
@@ -122,7 +154,6 @@ export default function EarningsHub() {
         const walletRef = doc(firestore, 'wallets', wallet.id);
         const withdrawalAmount = wallet.balance;
         
-        // Log the withdrawal event
         const withdrawalLog = {
           transactionHash: '0x' + Math.random().toString(16).slice(2, 42),
           amount: withdrawalAmount.toString(),
@@ -145,7 +176,6 @@ export default function EarningsHub() {
             }));
           });
 
-        // Reset balance to zero
         updateDoc(walletRef, {
           balance: 0,
           lastWithdrawal: new Date().toISOString()
@@ -159,7 +189,7 @@ export default function EarningsHub() {
 
         toast({
           title: `Automatic Withdrawal: ${wallet.network}`,
-          description: `Dispatched ${withdrawalAmount.toFixed(8)} ${wallet.network} to production address.`,
+          description: `Dispatched ${withdrawalAmount.toFixed(8)} ${wallet.network} to production target.`,
         });
       }
     });
@@ -426,8 +456,8 @@ export default function EarningsHub() {
                           <Input 
                             placeholder={`${token} Address...`}
                             className="bg-muted/30 border-border/50 h-10 text-xs font-code font-bold"
-                            defaultValue={wallet?.withdrawalAddress || ''}
-                            onBlur={(e) => updateWithdrawalAddress(token, e.target.value)}
+                            value={wallet?.withdrawalAddress || ''}
+                            onChange={(e) => updateWithdrawalAddress(token, e.target.value)}
                           />
                        </div>
                      )
@@ -435,7 +465,7 @@ export default function EarningsHub() {
                    <div className="p-4 bg-blue-500/5 border border-blue-500/20 rounded-2xl flex items-start gap-3">
                       <ArrowRightLeft className="w-4 h-4 text-blue-500 mt-1 shrink-0" />
                       <p className="text-[10px] text-muted-foreground leading-relaxed">
-                        Funds will be automatically dispatched to these addresses every 60 seconds if mature balance is present.
+                        Funds will be automatically dispatched to these targets every 60 seconds if mature balance is present.
                       </p>
                    </div>
                 </CardContent>
