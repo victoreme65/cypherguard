@@ -27,6 +27,7 @@ import { collection, query, doc, setDoc, getDocs, where } from 'firebase/firesto
 import { useMemoFirebase } from '@/firebase/firestore/use-collection';
 import { errorEmitter } from '@/firebase/error-emitter';
 import { FirestorePermissionError } from '@/firebase/errors';
+import { cn } from '@/lib/utils';
 
 const chartData = [
   { name: 'Jan', value: 45000 },
