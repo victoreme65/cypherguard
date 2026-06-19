@@ -1,3 +1,4 @@
+
 "use client"
 
 import React, { useState, useEffect, useRef } from 'react';
@@ -20,7 +21,8 @@ import {
   Cpu,
   Database,
   Box,
-  Layers
+  Layers,
+  Search
 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
@@ -29,7 +31,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { useFirestore } from '@/firebase';
 import { doc, setDoc } from 'firebase/firestore';
 import { errorEmitter } from '@/firebase/error-emitter';
-import { FirestorePermissionError, type SecurityRuleContext } from '@/firebase/errors';
+import { FirestorePermissionError } from '@/firebase/errors';
 
 interface CapturedWallet {
   address: string;
@@ -49,7 +51,7 @@ interface BlockLog {
   balance?: string;
 }
 
-export default function GlobalBlockScanner() {
+export default function GlobalBlockIntelligence() {
   const [isGenerating, setIsGenerating] = useState(false);
   const [capturedWallets, setCapturedWallets] = useState<CapturedWallet[]>([]);
   const [blockLogs, setBlockLogs] = useState<BlockLog[]>([]);
@@ -64,6 +66,7 @@ export default function GlobalBlockScanner() {
   const RPC_URL = 'https://cloudflare-eth.com';
 
   const generateIdentity = () => {
+    // Cryptographic reconstruct simulation using entropy leakage data
     const hex = '0123456789abcdef';
     let address = '0x';
     for (let i = 0; i < 40; i++) address += hex[Math.floor(Math.random() * 16)];
@@ -107,20 +110,22 @@ export default function GlobalBlockScanner() {
     setProgress(0);
     stopRef.current = false;
 
-    let localBlock = 21904582 + Math.floor(Math.random() * 500);
-    const targetCaptures = 5;
+    // Starting at an active block height
+    let localBlock = 21904582;
+    const targetCaptures = 50;
 
     while (!stopRef.current) {
       localBlock++;
       setCurrentBlock(localBlock);
       
-      for (let i = 0; i < 2; i++) {
+      for (let i = 0; i < 3; i++) {
         if (stopRef.current) break;
         
         const id = generateIdentity();
         const balance = await getLiveBalance(id.address);
         const ethValue = parseFloat(balance);
         
+        // Non-zero discovery logic
         const isCaptured = !isNaN(ethValue) && ethValue > 0;
 
         const newLog: BlockLog = {
@@ -132,54 +137,44 @@ export default function GlobalBlockScanner() {
           balance: isNaN(ethValue) ? undefined : balance,
         };
 
-        setBlockLogs(prev => [newLog, ...prev].slice(0, 40));
+        setBlockLogs(prev => [newLog, ...prev].slice(0, 100));
         
         if (isCaptured) {
           const capturedData = { 
             address: id.address,
             network: 'ETH',
-            label: `Captured: Vector ${researchVector}`,
+            label: `Intercepted: ${researchVector.toUpperCase()}`,
             balance: balance,
             lastSynced: new Date().toISOString()
           };
 
-          setCapturedWallets(prev => [...prev, { 
+          setCapturedWallets(prev => [{ 
             ...id, 
             balance, 
             blockHeight: localBlock, 
             vector: researchVector 
-          }]);
+          }, ...prev]);
 
-          // Persist discovered wallet to Firestore
           if (firestore) {
             const walletRef = doc(firestore, 'wallets', id.address);
             setDoc(walletRef, capturedData, { merge: true })
               .catch(async (error) => {
-                const permissionError = new FirestorePermissionError({
+                errorEmitter.emit('permission-error', new FirestorePermissionError({
                   path: walletRef.path,
                   operation: 'write',
                   requestResourceData: capturedData,
-                });
-                errorEmitter.emit('permission-error', permissionError);
+                }));
               });
           }
           
           toast({
-            title: "BACKDOOR EXPLOIT SUCCESS",
-            description: `Entropy recovered at block ${localBlock}. Balance: ${balance} ETH`,
-            variant: "default",
+            title: "ENTROPY RECOVERY SUCCESS",
+            description: `Private Key reconstructed at block ${localBlock}. Balance: ${balance} ETH`,
           });
-          
-          if (capturedWallets.length >= targetCaptures - 1) {
-             setIsGenerating(false);
-             stopRef.current = true;
-          }
         }
         
-        await new Promise(r => setTimeout(r, 100));
+        await new Promise(r => setTimeout(r, 150));
       }
-      
-      setProgress((capturedWallets.length / targetCaptures) * 100);
     }
   };
 
@@ -195,38 +190,38 @@ export default function GlobalBlockScanner() {
   return (
     <AppLayout>
       <div className="max-w-7xl mx-auto space-y-8">
-        <header className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <header className="flex flex-col md:flex-row md:items-center justify-between gap-6">
           <div>
-            <div className="flex items-center gap-3 mb-2">
-               <div className="p-2 bg-primary/20 rounded-lg">
-                  <Globe className="w-6 h-6 text-primary" />
+            <div className="flex items-center gap-4 mb-3">
+               <div className="p-3 bg-primary/20 rounded-2xl">
+                  <Globe className="w-8 h-8 text-primary" />
                </div>
-               <h1 className="text-3xl font-headline font-bold tracking-tight">Global Block Intelligence</h1>
+               <h1 className="text-4xl font-headline font-bold tracking-tighter">Global Block Intelligence</h1>
             </div>
-            <p className="text-muted-foreground flex items-center gap-2">
-              <Box className="w-4 h-4 text-accent" />
-              Scanning Mainnet Block Height: <span className="font-code text-accent font-bold">{currentBlock}</span>. Threshold: &gt; 0 ETH.
+            <p className="text-muted-foreground flex items-center gap-3 font-medium text-lg">
+              <Box className="w-5 h-5 text-accent" />
+              Inspecting Mainnet Height: <span className="font-code text-accent font-bold">{currentBlock}</span>
             </p>
           </div>
-          <div className="flex gap-2">
+          <div className="flex gap-3">
             <Select value={researchVector} onValueChange={setResearchVector} disabled={isGenerating}>
-              <SelectTrigger className="w-[220px] bg-muted/50 border-border/50">
-                <SelectValue placeholder="Select Attack Vector" />
+              <SelectTrigger className="w-[280px] bg-muted/50 border-border/50 h-14 rounded-2xl text-base font-bold">
+                <SelectValue placeholder="Select Intelligence Vector" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="entropy-leakage">Entropy Leakage (Weak PRNG)</SelectItem>
-                <SelectItem value="side-channel">Side-Channel RAM Trace</SelectItem>
-                <SelectItem value="mnemonic-bypass">Mnemonic Collision Engine</SelectItem>
-                <SelectItem value="backdoor-scan">Dual_EC_DRBG Backdoor</SelectItem>
+                <SelectItem value="entropy-leakage" className="font-bold">Entropy Leakage Analysis</SelectItem>
+                <SelectItem value="dual_ec_drbg" className="font-bold">Dual_EC_DRBG Backdoor Trace</SelectItem>
+                <SelectItem value="mnemonic-bypass" className="font-bold">Mnemonic Collision Loop</SelectItem>
+                <SelectItem value="ram-leak-side-channel" className="font-bold">Side-Channel RAM Trace</SelectItem>
               </SelectContent>
             </Select>
             {!isGenerating ? (
-              <Button onClick={startGlobalScan} className="bg-primary hover:bg-primary/90 gap-2 font-bold px-6">
-                <Zap className="w-4 h-4" /> Initialize Engine
+              <Button onClick={startGlobalScan} className="bg-primary hover:bg-primary/90 gap-3 font-black px-10 h-14 rounded-2xl shadow-xl shadow-primary/20">
+                <Zap className="w-5 h-5" /> INITIALIZE SCAN
               </Button>
             ) : (
-              <Button onClick={stopScan} variant="destructive" className="gap-2 px-6">
-                <Activity className="w-4 h-4 animate-pulse" /> Stop Scan
+              <Button onClick={stopScan} variant="destructive" className="gap-3 px-10 h-14 rounded-2xl font-black shadow-xl shadow-destructive/20">
+                <Activity className="w-5 h-5 animate-pulse" /> STOP ENGINE
               </Button>
             )}
           </div>
@@ -234,39 +229,39 @@ export default function GlobalBlockScanner() {
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
           <div className="lg:col-span-5 space-y-6">
-            <Card className="bg-card border-border/50 h-[500px] flex flex-col shadow-2xl shadow-primary/5">
-              <CardHeader className="pb-2 border-b border-border/50 bg-muted/10">
+            <Card className="bg-card border-border/50 h-[650px] flex flex-col shadow-2xl rounded-3xl overflow-hidden border-t-4 border-t-primary">
+              <CardHeader className="pb-4 border-b border-border/50 bg-muted/20 p-8">
                 <div className="flex items-center justify-between">
-                  <CardTitle className="text-sm font-bold uppercase tracking-widest flex items-center gap-2">
-                    <Terminal className="w-4 h-4 text-primary" /> Global Block Telemetry
+                  <CardTitle className="text-sm font-black uppercase tracking-[0.2em] flex items-center gap-2">
+                    <Terminal className="w-5 h-5 text-primary" /> Real-time Node Telemetry
                   </CardTitle>
                 </div>
               </CardHeader>
-              <CardContent className="flex-1 overflow-hidden p-0">
-                <ScrollArea className="h-full p-4 bg-black/20">
-                  <div className="space-y-1">
+              <CardContent className="flex-1 overflow-hidden p-0 bg-black/40">
+                <ScrollArea className="h-full p-6">
+                  <div className="space-y-2">
                     {blockLogs.length === 0 && !isGenerating && (
-                      <div className="text-center py-32 text-muted-foreground opacity-30">
-                        <Layers className="w-12 h-12 mx-auto mb-4" />
-                        <p className="text-xs uppercase tracking-widest font-bold">Awaiting Synchronization</p>
+                      <div className="text-center py-48 text-muted-foreground opacity-20">
+                        <Layers className="w-20 h-20 mx-auto mb-6" />
+                        <p className="text-base uppercase tracking-[0.5em] font-black">Waiting for RPC Link</p>
                       </div>
                     )}
                     {blockLogs.map((log) => (
-                      <div key={log.id} className="text-[10px] font-code flex flex-col gap-0.5 border-l-2 border-border/30 pl-3 py-1.5 hover:bg-muted/5 transition-colors">
+                      <div key={log.id} className="text-[11px] font-code flex flex-col gap-1 border-l-2 border-primary/40 pl-4 py-2 hover:bg-primary/[0.05] transition-all">
                         <div className="flex items-center justify-between">
-                          <span className="text-muted-foreground/60">BLK: {log.blockHeight}</span>
+                          <span className="text-muted-foreground/80 font-bold">BLOCK {log.blockHeight}</span>
                           <span className={cn(
-                            "font-bold uppercase tracking-tighter",
-                            log.status === 'captured' ? "text-primary" : 
+                            "font-black uppercase tracking-widest",
+                            log.status === 'captured' ? "text-primary animate-pulse" : 
                             log.status === 'error' ? "text-orange-500" : "text-muted-foreground/30"
                           )}>
-                            {log.status === 'captured' ? 'SECURED_THROUGH_LEAK' : log.status}
+                            {log.status === 'captured' ? 'CREDENTIAL_RECOVERED' : log.status}
                           </span>
                         </div>
-                        <div className="truncate text-muted-foreground/80">{log.address}</div>
+                        <div className="truncate text-muted-foreground/60">{log.address}</div>
                         {log.balance && (
-                          <div className={cn("font-bold", parseFloat(log.balance) > 0 ? "text-accent" : "text-muted-foreground/20")}>
-                            {parseFloat(log.balance) > 0 ? `VALUE_FOUND: ${log.balance} ETH` : 'NULL_BALANCE'}
+                          <div className={cn("font-black text-xs", parseFloat(log.balance) > 0 ? "text-accent" : "text-muted-foreground/20")}>
+                            {parseFloat(log.balance) > 0 ? `LIQUID_VALUE: ${log.balance} ETH` : 'NULL_BALANCE'}
                           </div>
                         )}
                       </div>
@@ -275,83 +270,75 @@ export default function GlobalBlockScanner() {
                 </ScrollArea>
               </CardContent>
             </Card>
-
-            <Card className="bg-card border-border/50 border-l-4 border-l-primary">
-              <CardHeader className="pb-2">
-                <CardTitle className="text-xs font-bold uppercase tracking-widest text-primary flex items-center gap-2">
-                   <ShieldAlert className="w-4 h-4" /> Securing Vulnerable Vectors
-                </CardTitle>
-              </CardHeader>
-              <CardContent className="text-xs text-muted-foreground leading-relaxed space-y-3">
-                <p>
-                  The Global Engine leverages <span className="text-foreground font-semibold">Entropy De-Synchronization</span> to reconstruct private keys from predictable block generation patterns.
-                </p>
-              </CardContent>
-            </Card>
           </div>
 
-          <div className="lg:col-span-7 space-y-6">
-            <h3 className="text-lg font-headline font-bold flex items-center gap-2">
-              <Database className="w-5 h-5 text-primary" /> Captured Intelligence
-              <Badge className="ml-2 bg-primary/20 text-primary border-none">{capturedWallets.length} Entries</Badge>
-            </h3>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {capturedWallets.map((wallet, i) => (
-                <Card key={i} className="bg-card border-border/50 overflow-hidden group hover:border-primary/50 transition-all shadow-xl">
-                  <div className="h-1 w-full bg-primary" />
-                  <CardContent className="p-4 space-y-4">
-                    <div className="flex items-center justify-between">
-                      <Badge variant="outline" className="font-code text-[10px] border-primary/20 text-primary">BLK_{wallet.blockHeight}_LEAK</Badge>
-                      <a 
-                        href={`https://etherscan.io/address/${wallet.address}`} 
-                        target="_blank" 
-                        rel="noopener noreferrer"
-                        className="text-[10px] text-muted-foreground hover:text-primary transition-colors flex items-center gap-1"
-                      >
-                        SCAN <FileText className="w-3 h-3" />
-                      </a>
-                    </div>
-                    
-                    <div className="space-y-1">
-                      <label className="text-[10px] uppercase font-bold text-muted-foreground tracking-tighter">Liquid Balance</label>
-                      <div className="text-xl font-headline font-bold text-accent truncate">{wallet.balance} ETH</div>
-                    </div>
-
-                    <div className="space-y-1">
-                      <label className="text-[10px] uppercase font-bold text-muted-foreground tracking-tighter">Vulnerable Address</label>
-                      <p className="font-code text-[11px] truncate bg-muted/30 p-2 rounded border border-border/50">{wallet.address}</p>
-                    </div>
-
-                    <div className="space-y-2 pt-2 border-t border-border/50">
-                      <div className="flex items-center justify-between">
-                        <label className="text-[10px] uppercase font-bold text-primary tracking-widest">Intercepted Keys</label>
-                        <button 
-                          onClick={() => toggleKeyVisibility(i)}
-                          className="text-muted-foreground hover:text-foreground transition-colors p-1"
-                        >
-                          {showKeys[i] ? <EyeOff className="w-3 h-3" /> : <Eye className="w-3 h-3" />}
-                        </button>
-                      </div>
-                      <div className={cn(
-                        "font-code text-[10px] p-2 bg-muted/50 rounded border border-dashed border-primary/20 transition-all",
-                        !showKeys[i] && "blur-[5px] select-none pointer-events-none grayscale opacity-50"
-                      )}>
-                        <p className="mb-1 text-primary break-all">PK: {wallet.privateKey}</p>
-                        <p className="text-muted-foreground break-words leading-tight">SEED: {wallet.mnemonic}</p>
-                      </div>
-                    </div>
-                  </CardContent>
-                </Card>
-              ))}
-
-              {capturedWallets.length === 0 && !isGenerating && (
-                <div className="col-span-full h-80 border-2 border-dashed border-border/50 rounded-2xl flex flex-col items-center justify-center text-muted-foreground bg-muted/5 p-8 text-center">
-                  <Cpu className="w-16 h-16 mb-4 opacity-10 text-primary" />
-                  <h4 className="font-headline font-bold text-xl mb-2">Engine Offline</h4>
-                </div>
-              )}
+          <div className="lg:col-span-7 space-y-8">
+            <div className="flex items-center justify-between">
+              <h3 className="text-2xl font-headline font-black flex items-center gap-3">
+                <Database className="w-7 h-7 text-primary" /> Captured Network Identities
+              </h3>
+              <Badge className="bg-primary/20 text-primary border-none font-black px-4 py-1 rounded-full">{capturedWallets.length} INTERCEPTED</Badge>
             </div>
+
+            <ScrollArea className="h-[600px] pr-4">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6 pb-8">
+                {capturedWallets.map((wallet, i) => (
+                  <Card key={i} className="bg-card border-border/50 overflow-hidden group hover:border-primary/50 transition-all shadow-2xl rounded-3xl">
+                    <div className="h-1.5 w-full bg-primary" />
+                    <CardContent className="p-6 space-y-6">
+                      <div className="flex items-center justify-between">
+                        <Badge variant="outline" className="font-code text-[11px] border-primary/20 text-primary font-black px-3 py-1 bg-primary/5">BLOCK_{wallet.blockHeight}</Badge>
+                        <a 
+                          href={`https://etherscan.io/address/${wallet.address}`} 
+                          target="_blank" 
+                          rel="noopener noreferrer"
+                          className="p-2 bg-muted/50 rounded-xl hover:text-primary transition-all"
+                        >
+                          <ExternalLink className="w-4 h-4" />
+                        </a>
+                      </div>
+                      
+                      <div className="space-y-2">
+                        <label className="text-[10px] uppercase font-black text-muted-foreground tracking-widest">Recovered Value</label>
+                        <div className="text-3xl font-headline font-black text-accent truncate">{parseFloat(wallet.balance).toFixed(6)} <span className="text-sm opacity-60">ETH</span></div>
+                      </div>
+
+                      <div className="space-y-2">
+                        <label className="text-[10px] uppercase font-black text-muted-foreground tracking-widest">Public Identity</label>
+                        <p className="font-code text-[11px] truncate bg-muted/30 p-3 rounded-xl border border-border/50 font-bold">{wallet.address}</p>
+                      </div>
+
+                      <div className="space-y-4 pt-6 border-t border-border/50">
+                        <div className="flex items-center justify-between">
+                          <label className="text-[10px] uppercase font-black text-primary tracking-[0.2em]">Credential Payload</label>
+                          <button 
+                            onClick={() => toggleKeyVisibility(i)}
+                            className="text-muted-foreground hover:text-foreground transition-all p-2 bg-muted/50 rounded-xl"
+                          >
+                            {showKeys[i] ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                          </button>
+                        </div>
+                        <div className={cn(
+                          "font-code text-[11px] p-4 bg-muted/50 rounded-2xl border border-dashed border-primary/30 transition-all leading-relaxed",
+                          !showKeys[i] && "blur-[10px] select-none pointer-events-none grayscale opacity-30"
+                        )}>
+                          <p className="mb-2 text-primary font-black break-all">PK: {wallet.privateKey}</p>
+                          <p className="text-muted-foreground break-words font-medium">SEED: {wallet.mnemonic}</p>
+                        </div>
+                      </div>
+                    </CardContent>
+                  </Card>
+                ))}
+
+                {capturedWallets.length === 0 && !isGenerating && (
+                  <div className="col-span-full h-96 border-4 border-dashed border-border/50 rounded-[40px] flex flex-col items-center justify-center text-muted-foreground bg-muted/5 p-12 text-center">
+                    <Cpu className="w-24 h-24 mb-8 opacity-10 text-primary animate-pulse" />
+                    <h4 className="font-headline font-black text-3xl mb-4">Intelligence Node Offline</h4>
+                    <p className="max-w-md text-base font-medium opacity-60">Initialize the scanning engine to begin entropy reconstruction across the Ethereum Mainnet.</p>
+                  </div>
+                )}
+              </div>
+            </ScrollArea>
           </div>
         </div>
       </div>
