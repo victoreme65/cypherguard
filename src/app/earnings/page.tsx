@@ -48,36 +48,52 @@ export default function EarningsHub() {
   const handleSettleReward = useCallback(async (reward: any) => {
     if (!firestore || reward.status !== 'verified') return;
 
-    try {
-      const walletRef = doc(firestore, 'wallets', MASTER_ADDRESS);
-      const rewardRef = doc(firestore, 'rewards', reward.id);
+    const walletRef = doc(firestore, 'wallets', MASTER_ADDRESS);
+    const rewardRef = doc(firestore, 'rewards', reward.id);
 
-      const walletSnap = await getDoc(walletRef);
-      if (walletSnap.exists()) {
-        const currentBalance = parseFloat(walletSnap.data().balance || '0');
-        const rewardAmount = parseFloat(reward.amount || '0');
-        const newBalance = (currentBalance + rewardAmount).toFixed(4);
+    // Fetch wallet first to get current balance
+    getDoc(walletRef)
+      .then((walletSnap) => {
+        if (walletSnap.exists()) {
+          const currentBalance = parseFloat(walletSnap.data().balance || '0');
+          const rewardAmount = parseFloat(reward.amount || '0');
+          const newBalance = (currentBalance + rewardAmount).toFixed(4);
 
-        updateDoc(walletRef, { 
-          balance: newBalance,
-          lastSynced: new Date().toISOString()
-        });
-        
-        updateDoc(rewardRef, { 
-          status: 'settled' 
-        });
+          // Non-blocking balance update
+          updateDoc(walletRef, { 
+            balance: newBalance,
+            lastSynced: new Date().toISOString()
+          }).catch(async (err) => {
+            errorEmitter.emit('permission-error', new FirestorePermissionError({
+              path: walletRef.path,
+              operation: 'update',
+              requestResourceData: { balance: newBalance }
+            }));
+          });
+          
+          // Non-blocking reward status update
+          updateDoc(rewardRef, { 
+            status: 'settled' 
+          }).catch(async (err) => {
+            errorEmitter.emit('permission-error', new FirestorePermissionError({
+              path: rewardRef.path,
+              operation: 'update',
+              requestResourceData: { status: 'settled' }
+            }));
+          });
 
-        toast({
-          title: "Autonomous Settlement",
-          description: `Asset ${reward.amount} ${reward.asset} moved to Master Vault.`,
-        });
-      }
-    } catch (e: any) {
-      errorEmitter.emit('permission-error', new FirestorePermissionError({
-        path: 'rewards/settlement',
-        operation: 'write'
-      }));
-    }
+          toast({
+            title: "Autonomous Settlement",
+            description: `Asset ${reward.amount} ${reward.asset} moved to Master Vault.`,
+          });
+        }
+      })
+      .catch(async (err) => {
+        errorEmitter.emit('permission-error', new FirestorePermissionError({
+          path: walletRef.path,
+          operation: 'get'
+        }));
+      });
   }, [firestore, toast]);
 
   const simulateReward = useCallback(async () => {
@@ -96,7 +112,14 @@ export default function EarningsHub() {
       walletId: MASTER_ADDRESS
     };
 
-    addDoc(collection(firestore, 'rewards'), rewardData);
+    addDoc(collection(firestore, 'rewards'), rewardData)
+      .catch(async (err) => {
+        errorEmitter.emit('permission-error', new FirestorePermissionError({
+          path: 'rewards',
+          operation: 'create',
+          requestResourceData: rewardData
+        }));
+      });
   }, [firestore]);
 
   // Autonomous Engine Loop

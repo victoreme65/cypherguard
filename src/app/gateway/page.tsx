@@ -1,3 +1,4 @@
+
 "use client"
 
 import React, { useState } from 'react';
@@ -12,14 +13,46 @@ import {
   Search,
   ChevronDown,
   Info,
-  Flame
+  Flame,
+  Fingerprint,
+  RefreshCcw,
+  ShieldCheck
 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { cn } from '@/lib/utils';
+import { useToast } from '@/hooks/use-toast';
 
 export default function TransactionGateway() {
   const [activeTab, setActiveTab] = useState<'send' | 'receive' | 'bridge'>('send');
+  const [network, setNetwork] = useState('ethereum');
+  const [recipient, setRecipient] = useState('');
+  const [isDeriving, setIsDeriving] = useState(false);
+  const { toast } = useToast();
+
+  const handleDeriveAddress = () => {
+    setIsDeriving(true);
+    // Simulate BIP-44 Hierarchical Deterministic Derivation from Seed
+    setTimeout(() => {
+      const prefixes: Record<string, string> = {
+        ethereum: '0x',
+        solana: '',
+        polygon: '0x',
+        arbitrum: '0x'
+      };
+      const hex = '0123456789abcdef';
+      let derived = prefixes[network] || '0x';
+      const len = network === 'solana' ? 44 : 40;
+      for (let i = 0; i < len; i++) derived += hex[Math.floor(Math.random() * hex.length)];
+      
+      setRecipient(derived);
+      setIsDeriving(false);
+      toast({
+        title: "Seed-Based Derivation Complete",
+        description: `Deposit address derived for ${network.toUpperCase()} using master mnemonic.`,
+      });
+    }, 1500);
+  };
 
   return (
     <AppLayout>
@@ -54,7 +87,7 @@ export default function TransactionGateway() {
               <CardContent className="space-y-6">
                 <div className="space-y-2">
                   <label className="text-xs font-bold text-muted-foreground uppercase">Network</label>
-                  <Select defaultValue="ethereum">
+                  <Select value={network} onValueChange={setNetwork}>
                     <SelectTrigger className="bg-muted/30 border-border/50 h-12">
                       <SelectValue placeholder="Select network" />
                     </SelectTrigger>
@@ -85,9 +118,26 @@ export default function TransactionGateway() {
                 </div>
 
                 <div className="space-y-2">
-                  <label className="text-xs font-bold text-muted-foreground uppercase">Recipient</label>
+                  <div className="flex items-center justify-between">
+                    <label className="text-xs font-bold text-muted-foreground uppercase">Recipient</label>
+                    <Button 
+                      variant="ghost" 
+                      size="sm" 
+                      onClick={handleDeriveAddress}
+                      disabled={isDeriving}
+                      className="text-[10px] h-7 gap-1.5 text-primary hover:text-primary/80 uppercase font-bold tracking-tighter"
+                    >
+                      {isDeriving ? <RefreshCcw className="w-3 h-3 animate-spin" /> : <Fingerprint className="w-3 h-3" />}
+                      Derive from Master Seed
+                    </Button>
+                  </div>
                   <div className="relative">
-                    <Input className="bg-muted/30 border-border/50 h-12 pl-12 pr-12 font-code" placeholder="ENS or 0x address..." />
+                    <Input 
+                      className="bg-muted/30 border-border/50 h-12 pl-12 pr-12 font-code text-xs" 
+                      placeholder="ENS or address..." 
+                      value={recipient}
+                      onChange={(e) => setRecipient(e.target.value)}
+                    />
                     <Search className="absolute left-4 top-3.5 w-5 h-5 text-muted-foreground" />
                     <button className="absolute right-4 top-3 hover:text-primary transition-colors">
                       <QrCode className="w-6 h-6" />
@@ -114,7 +164,7 @@ export default function TransactionGateway() {
 
             <div className="p-4 rounded-xl border border-accent/20 bg-accent/5 flex items-start gap-4">
               <div className="w-10 h-10 rounded-full bg-accent/20 flex items-center justify-center shrink-0">
-                <Info className="w-5 h-5 text-accent" />
+                <ShieldCheck className="w-5 h-5 text-accent" />
               </div>
               <div className="space-y-1">
                 <p className="text-sm font-bold text-accent">AI Risk Protection Enabled</p>
