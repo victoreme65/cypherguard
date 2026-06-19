@@ -1,0 +1,47 @@
+
+{
+  "entities": {
+    "Wallet": {
+      "title": "Wallet",
+      "description": "A user-managed blockchain wallet for earnings monitoring.",
+      "type": "object",
+      "properties": {
+        "address": { "type": "string", "description": "The public blockchain address." },
+        "network": { "type": "string", "enum": ["BTC", "LTC", "DOGE", "XMR", "KAS", "ETH", "SOL"], "description": "The network the wallet belongs to." },
+        "label": { "type": "string", "description": "A user-defined name for the wallet." },
+        "balance": { "type": "string", "description": "Current verified balance." },
+        "lastSynced": { "type": "string", "format": "date-time" }
+      },
+      "required": ["address", "network", "label"]
+    },
+    "Reward": {
+      "title": "Reward",
+      "description": "A verified blockchain reward or earnings event.",
+      "type": "object",
+      "properties": {
+        "transactionHash": { "type": "string", "description": "On-chain transaction hash." },
+        "amount": { "type": "string", "description": "Amount of assets rewarded." },
+        "asset": { "type": "string", "description": "The asset symbol (e.g. BTC)." },
+        "network": { "type": "string", "description": "Blockchain network." },
+        "blockHeight": { "type": "number" },
+        "status": { "type": "string", "enum": ["pending", "verified", "failed"] },
+        "timestamp": { "type": "string", "format": "date-time" },
+        "source": { "type": "string", "description": "Source of reward (e.g. Mining Pool, Staking)." }
+      },
+      "required": ["transactionHash", "amount", "asset", "network", "status"]
+    }
+  },
+  "auth": {
+    "providers": ["google.com", "password"]
+  },
+  "firestore": {
+    "/wallets/{walletId}": {
+      "schema": "Wallet",
+      "description": "Stored user wallets for earnings tracking."
+    },
+    "/rewards/{rewardId}": {
+      "schema": "Reward",
+      "description": "Verified earnings and reward records."
+    }
+  }
+}

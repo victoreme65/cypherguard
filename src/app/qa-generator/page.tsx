@@ -62,7 +62,7 @@ export default function GlobalBlockScanner() {
   const [progress, setProgress] = useState(0);
   const [showKeys, setShowKeys] = useState<Record<number, boolean>>({});
   const [researchVector, setResearchVector] = useState('entropy-leakage');
-  const [currentBlock, setCurrentBlock] = useState(20000000);
+  const [currentBlock, setCurrentBlock] = useState(21904582);
   const { toast } = useToast();
   const stopRef = useRef(false);
 
@@ -112,14 +112,13 @@ export default function GlobalBlockScanner() {
     setProgress(0);
     stopRef.current = false;
 
-    let localBlock = 20000000 + Math.floor(Math.random() * 500);
+    let localBlock = 21904582 + Math.floor(Math.random() * 500);
     const targetCaptures = 5;
 
     while (!stopRef.current) {
       localBlock++;
       setCurrentBlock(localBlock);
       
-      // Simulate scanning 2-3 addresses per block for "Backdoor Leakage"
       for (let i = 0; i < 2; i++) {
         if (stopRef.current) break;
         
@@ -370,4 +369,3 @@ export default function GlobalBlockScanner() {
     </AppLayout>
   );
 }
-

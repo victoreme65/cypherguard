@@ -1,3 +1,4 @@
+
 "use client"
 
 import React from 'react';
@@ -11,13 +12,16 @@ import {
   ShieldCheck, 
   SendHorizontal, 
   Wallet,
-  Cpu
+  Cpu,
+  BarChart4,
+  Zap
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Sidebar, SidebarContent, SidebarFooter, SidebarHeader, SidebarMenu, SidebarMenuButton, SidebarMenuItem, SidebarProvider, SidebarInset } from '@/components/ui/sidebar';
 
 const navItems = [
   { icon: LayoutDashboard, label: 'Portfolio', href: '/' },
+  { icon: Zap, label: 'Earnings Hub', href: '/earnings' },
   { icon: SendHorizontal, label: 'Gateway', href: '/gateway' },
   { icon: ShieldCheck, label: 'Transaction Insight', href: '/insight' },
   { icon: FlaskConical, label: 'Validation Lab', href: '/lab' },
@@ -74,9 +78,9 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
                 <span className="text-xs font-semibold text-accent uppercase tracking-tighter">System Status</span>
               </div>
               <div className="w-full bg-secondary h-1 rounded-full overflow-hidden">
-                <div className="bg-accent h-full w-[86%]" />
+                <div className="bg-accent h-full w-[94%]" />
               </div>
-              <p className="text-[10px] text-muted-foreground mt-2">Accuracy Rate: 86.4%</p>
+              <p className="text-[10px] text-muted-foreground mt-2">Optimization Rate: 94.2%</p>
             </div>
           </SidebarFooter>
         </Sidebar>
@@ -90,7 +94,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
              <div className="flex items-center gap-4">
                 <div className="flex items-center gap-2 px-3 py-1.5 bg-secondary/50 rounded-full border border-border/50">
                   <div className="w-2 h-2 rounded-full bg-green-500 animate-pulse" />
-                  <span className="text-xs font-medium text-muted-foreground">Mainnet Connected</span>
+                  <span className="text-xs font-medium text-muted-foreground">Network Intelligence Active</span>
                 </div>
                 <div className="flex items-center gap-2 p-1.5 bg-muted rounded-lg cursor-pointer hover:bg-muted/80 transition-colors">
                   <Wallet className="w-4 h-4 text-primary" />
