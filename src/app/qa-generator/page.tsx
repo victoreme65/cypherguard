@@ -1,4 +1,3 @@
-
 "use client"
 
 import React, { useState, useEffect, useRef } from 'react';
@@ -253,7 +252,7 @@ export default function QAGenerator() {
             <div className="p-4 rounded-xl border border-yellow-500/20 bg-yellow-500/5 flex items-start gap-3">
               <AlertTriangle className="w-5 h-5 text-yellow-500 shrink-0" />
               <p className="text-[10px] text-muted-foreground leading-tight">
-                Statistical Probability Note: Finding a collision on Mainnet with a specific balance threshold (>1.0 ETH) using random generation is mathematically improbable. This lab is for protocol testing and verification logic.
+                Statistical Probability Note: Finding a collision on Mainnet with a specific balance threshold (&gt;1.0 ETH) using random generation is mathematically improbable. This lab is for protocol testing and verification logic.
               </p>
             </div>
           </div>
@@ -262,7 +261,7 @@ export default function QAGenerator() {
           <div className="lg:col-span-2 space-y-6">
             <div className="space-y-2">
               <div className="flex items-center justify-between text-xs font-bold uppercase tracking-widest text-muted-foreground">
-                <span>Asset Discovery (>1.0 ETH Filter Active)</span>
+                <span>Asset Discovery (&gt;1.0 ETH Filter Active)</span>
                 <span>Found: {foundIdentities.length}</span>
               </div>
               <Progress value={progress} className="h-2 bg-muted/50" />
@@ -329,7 +328,7 @@ export default function QAGenerator() {
                 <div className="col-span-full h-64 border-2 border-border/50 rounded-2xl flex flex-col items-center justify-center text-muted-foreground bg-muted/5 animate-pulse">
                   <RefreshCcw className="w-12 h-12 mb-4 animate-spin text-primary" />
                   <p className="font-headline font-bold">Scanning Mainnet Blocks...</p>
-                  <p className="text-sm">Filtering for high-value test vectors (>1.0 ETH).</p>
+                  <p className="text-sm">Filtering for high-value test vectors (&gt;1.0 ETH).</p>
                 </div>
               )}
             </div>
