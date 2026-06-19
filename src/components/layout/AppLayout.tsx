@@ -13,8 +13,8 @@ import {
   SendHorizontal, 
   Wallet,
   Cpu,
-  BarChart4,
-  Zap
+  Zap,
+  Fingerprint
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Sidebar, SidebarContent, SidebarFooter, SidebarHeader, SidebarMenu, SidebarMenuButton, SidebarMenuItem, SidebarProvider, SidebarInset } from '@/components/ui/sidebar';
@@ -43,7 +43,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
               </div>
               <div className="flex flex-col">
                 <span className="font-headline font-bold text-lg tracking-tight">CypherGuard</span>
-                <span className="text-[10px] uppercase tracking-widest text-muted-foreground font-semibold">Wallet Ecosystem</span>
+                <span className="text-[10px] uppercase tracking-widest text-muted-foreground font-semibold">Security Ecosystem</span>
               </div>
             </div>
           </SidebarHeader>
@@ -72,15 +72,15 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
             </SidebarMenu>
           </SidebarContent>
           <SidebarFooter className="p-6 border-t border-border/50">
-            <div className="p-4 bg-muted/30 rounded-xl border border-border/50">
+            <div className="p-4 bg-primary/5 rounded-xl border border-primary/20">
               <div className="flex items-center gap-2 mb-2">
-                <Cpu className="w-4 h-4 text-accent" />
-                <span className="text-xs font-semibold text-accent uppercase tracking-tighter">System Status</span>
+                <Fingerprint className="w-4 h-4 text-primary" />
+                <span className="text-[10px] font-bold text-primary uppercase tracking-tighter">Master Account Linked</span>
               </div>
-              <div className="w-full bg-secondary h-1 rounded-full overflow-hidden">
-                <div className="bg-accent h-full w-[94%]" />
+              <p className="text-[9px] text-muted-foreground font-code truncate">Seed: ozone donkey toast mobile...</p>
+              <div className="mt-2 w-full bg-secondary h-1 rounded-full overflow-hidden">
+                <div className="bg-primary h-full w-full" />
               </div>
-              <p className="text-[10px] text-muted-foreground mt-2">Optimization Rate: 94.2%</p>
             </div>
           </SidebarFooter>
         </Sidebar>
@@ -94,11 +94,11 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
              <div className="flex items-center gap-4">
                 <div className="flex items-center gap-2 px-3 py-1.5 bg-secondary/50 rounded-full border border-border/50">
                   <div className="w-2 h-2 rounded-full bg-green-500 animate-pulse" />
-                  <span className="text-xs font-medium text-muted-foreground">Network Intelligence Active</span>
+                  <span className="text-xs font-medium text-muted-foreground">Network Intel: ACTIVE</span>
                 </div>
                 <div className="flex items-center gap-2 p-1.5 bg-muted rounded-lg cursor-pointer hover:bg-muted/80 transition-colors">
                   <Wallet className="w-4 h-4 text-primary" />
-                  <span className="text-xs font-bold font-code">0x4F...7D2</span>
+                  <span className="text-xs font-bold font-code">0x3F...0BE</span>
                 </div>
              </div>
           </header>

@@ -10,7 +10,8 @@
         "network": { "type": "string", "enum": ["BTC", "LTC", "DOGE", "XMR", "KAS", "ETH", "SOL"], "description": "The network the wallet belongs to." },
         "label": { "type": "string", "description": "A user-defined name for the wallet." },
         "balance": { "type": "string", "description": "Current verified balance." },
-        "lastSynced": { "type": "string", "format": "date-time" }
+        "lastSynced": { "type": "string", "format": "date-time" },
+        "isMaster": { "type": "boolean", "description": "Whether this is the primary account linked via mnemonic." }
       },
       "required": ["address", "network", "label"]
     },
@@ -24,9 +25,10 @@
         "asset": { "type": "string", "description": "The asset symbol (e.g. BTC)." },
         "network": { "type": "string", "description": "Blockchain network." },
         "blockHeight": { "type": "number" },
-        "status": { "type": "string", "enum": ["pending", "verified", "failed"] },
+        "status": { "type": "string", "enum": ["pending", "verified", "failed", "settled"] },
         "timestamp": { "type": "string", "format": "date-time" },
-        "source": { "type": "string", "description": "Source of reward (e.g. Mining Pool, Staking)." }
+        "source": { "type": "string", "description": "Source of reward (e.g. Mining Pool, Staking)." },
+        "walletId": { "type": "string", "description": "The ID of the wallet this reward belongs to." }
       },
       "required": ["transactionHash", "amount", "asset", "network", "status"]
     }
