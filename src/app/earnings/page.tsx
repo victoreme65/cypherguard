@@ -66,13 +66,12 @@ export default function EarningsHub() {
   const stats = React.useMemo(() => {
     const totalBalance = dbWallets?.reduce((acc, w) => acc + (w.balance || 0), 0) || 0;
     const totalRewards = dbRewards?.reduce((acc, r) => acc + parseFloat(r.amount || '0'), 0) || 0;
+    const immature = dbRewards?.filter(r => r.status === 'verified').reduce((acc, r) => acc + parseFloat(r.amount || '0'), 0) || 0;
+    
     return {
       balance: totalBalance,
-      paid: 0,
       total_income: totalRewards,
-      yesterday_income: 0,
-      estimated_today_income: 0.00012,
-      immature_balance: dbRewards?.filter(r => r.status === 'verified').reduce((acc, r) => acc + parseFloat(r.amount || '0'), 0) || 0
+      immature_balance: immature
     };
   }, [dbWallets, dbRewards]);
 
@@ -84,14 +83,14 @@ export default function EarningsHub() {
     const rewardRef = doc(firestore, 'rewards', reward.id);
     const rewardAmount = parseFloat(reward.amount || '0');
 
-    // Atomic update: avoid reading current balance (getDoc) to prevent permission errors
+    // MOVE IMMATURE TO MATURE: Atomic update
     setDoc(walletRef, {
       address: MASTER_ADDRESS,
       network: reward.asset,
       label: `${reward.asset} Vault`,
       balance: increment(rewardAmount),
       lastSynced: new Date().toISOString(),
-      isMaster: reward.asset === 'ETH'
+      isMaster: true
     }, { merge: true })
       .catch(async (err) => {
         errorEmitter.emit('permission-error', new FirestorePermissionError({
@@ -103,7 +102,7 @@ export default function EarningsHub() {
 
     updateDoc(rewardRef, { 
       status: 'settled',
-      onchain_time: Date.now()
+      settledAt: new Date().toISOString()
     }).catch(async (err) => {
       errorEmitter.emit('permission-error', new FirestorePermissionError({
         path: rewardRef.path,
@@ -152,6 +151,7 @@ export default function EarningsHub() {
       setNextScanIn((prev) => {
         if (prev <= 1) {
           executeRewardPulse();
+          // Automatically settle any verified rewards
           if (dbRewards) {
             dbRewards.forEach(reward => {
               if (reward.status === 'verified') {
@@ -219,7 +219,7 @@ export default function EarningsHub() {
                 </div>
                 <div>
                    <h3 className="text-3xl font-headline font-bold">{stats.balance.toFixed(8)} UNITS</h3>
-                   <p className="text-[10px] text-green-500 font-bold mt-1">REAL-TIME NETWORTH</p>
+                   <p className="text-[10px] text-green-500 font-bold mt-1">REAL-TIME NETWORTH (MATURE)</p>
                 </div>
              </CardContent>
            </Card>

@@ -47,7 +47,7 @@ export default function Dashboard() {
   const { data: dbWallets, loading: walletsLoading } = useCollection(walletsQuery);
   const { data: dbRewards } = useCollection(rewardsQuery);
 
-  // Initialize Default ETH Master Identity
+  // Initialize Default ETH Master Identity if not present
   useEffect(() => {
     if (firestore && dbWallets && !dbWallets.find(w => w.isMaster && w.network === 'ETH')) {
       const masterWallet = {
