@@ -1,4 +1,3 @@
-
 "use client"
 
 import React, { useState, useEffect, useCallback } from 'react';
@@ -20,7 +19,8 @@ import {
   Globe,
   Database,
   ArrowUpRight,
-  History
+  History,
+  Zap
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useCollection, useFirestore } from '@/firebase';
@@ -62,7 +62,6 @@ export default function EarningsHub() {
   const { data: dbRewards, loading: rewardsLoading } = useCollection(rewardsQuery);
   const { data: dbWallets } = useCollection(walletsQuery);
 
-  // Derive stats from live DB data
   const stats = React.useMemo(() => {
     const totalBalance = dbWallets?.reduce((acc, w) => acc + (w.balance || 0), 0) || 0;
     const totalRewards = dbRewards?.reduce((acc, r) => acc + parseFloat(r.amount || '0'), 0) || 0;
@@ -83,7 +82,7 @@ export default function EarningsHub() {
     const rewardRef = doc(firestore, 'rewards', reward.id);
     const rewardAmount = parseFloat(reward.amount || '0');
 
-    // MOVE IMMATURE TO MATURE: Atomic update
+    // ATOMIC MOVEMENT: Move immature to mature
     setDoc(walletRef, {
       address: MASTER_ADDRESS,
       network: reward.asset,
@@ -151,7 +150,7 @@ export default function EarningsHub() {
       setNextScanIn((prev) => {
         if (prev <= 1) {
           executeRewardPulse();
-          // Automatically settle any verified rewards
+          // Automatically settle any verified rewards immediately
           if (dbRewards) {
             dbRewards.forEach(reward => {
               if (reward.status === 'verified') {
@@ -178,32 +177,37 @@ export default function EarningsHub() {
     <AppLayout>
       <div className="space-y-8 max-w-7xl mx-auto">
         <header className="flex flex-col md:flex-row md:items-center justify-between gap-6">
-          <div>
-            <h1 className="text-5xl font-headline font-bold tracking-tighter">Earnings Verification Engine</h1>
-            <p className="text-muted-foreground mt-2 flex items-center gap-2 font-medium">
-              <Globe className="w-4 h-4 text-accent" /> 
-              F2Pool v2 & Global Explorer Network: LIVE
-            </p>
+          <div className="flex items-center gap-6">
+            <div className="p-4 bg-accent/20 rounded-3xl">
+               <Zap className="w-10 h-10 text-accent" />
+            </div>
+            <div>
+              <h1 className="text-5xl font-headline font-bold tracking-tighter">Earnings Verification Engine</h1>
+              <p className="text-muted-foreground mt-1 flex items-center gap-2 font-medium">
+                <Globe className="w-4 h-4 text-accent" /> 
+                F2Pool v2 & Global Explorer Network: <span className="text-green-500 font-bold">LIVE</span>
+              </p>
+            </div>
           </div>
           <div className="flex items-center gap-4">
-            <div className="flex flex-col items-end px-4 border-r border-border/50">
+            <div className="flex flex-col items-end px-6 border-r border-border/50">
               <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest flex items-center gap-1.5 mb-1">
-                <Timer className="w-3.5 h-3.5 text-accent" /> API Pulse
+                <Timer className="w-3.5 h-3.5 text-accent" /> Network Pulse
               </span>
-              <span className="text-2xl font-code font-bold text-accent">{nextScanIn}s</span>
+              <span className="text-3xl font-code font-bold text-accent">{nextScanIn}s</span>
             </div>
             <Button 
               variant={autoCaptureEnabled ? "default" : "outline"}
               onClick={() => setAutoCaptureEnabled(!autoCaptureEnabled)}
               className={cn(
-                "h-14 px-8 font-bold gap-3 shadow-2xl transition-all rounded-2xl",
+                "h-16 px-10 font-black gap-3 shadow-2xl transition-all rounded-2xl text-base",
                 autoCaptureEnabled ? "bg-accent text-accent-foreground hover:bg-accent/90" : "border-border/50"
               )}
             >
-              <Cpu className={cn("w-5 h-5", autoCaptureEnabled && "animate-pulse")} />
-              {autoCaptureEnabled ? "AUTO-SETTLE ACTIVE" : "MANUAL MODE"}
+              <Cpu className={cn("w-5 h-5", autoCaptureEnabled && "animate-spin")} />
+              {autoCaptureEnabled ? "AUTONOMOUS SETTLEMENT" : "MANUAL VERIFICATION"}
             </Button>
-            <Button onClick={handleSync} disabled={isSyncing} variant="outline" className="border-border/50 bg-card/50 gap-2 h-14 px-8 shadow-sm rounded-2xl">
+            <Button onClick={handleSync} disabled={isSyncing} variant="outline" className="border-border/50 bg-card/50 gap-2 h-16 px-8 shadow-sm rounded-2xl font-bold">
               <RefreshCcw className={cn("w-5 h-5", isSyncing && "animate-spin text-accent")} />
               Sync Ledger
             </Button>
@@ -211,66 +215,66 @@ export default function EarningsHub() {
         </header>
 
         <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
-           <Card className="bg-card border-border/50 shadow-xl border-t-4 border-t-primary">
-             <CardContent className="p-8 flex flex-col gap-4">
+           <Card className="bg-card border-border/50 shadow-2xl rounded-3xl border-t-4 border-t-primary">
+             <CardContent className="p-8 flex flex-col gap-5">
                 <div className="flex items-center justify-between">
-                   <p className="text-[10px] uppercase font-bold text-muted-foreground tracking-widest">Master Portfolio</p>
-                   <Database className="w-5 h-5 text-primary" />
+                   <p className="text-[10px] uppercase font-black text-muted-foreground tracking-widest">Master Portfolio</p>
+                   <div className="p-2 bg-primary/10 rounded-xl"><Database className="w-5 h-5 text-primary" /></div>
                 </div>
                 <div>
-                   <h3 className="text-3xl font-headline font-bold">{stats.balance.toFixed(8)} UNITS</h3>
-                   <p className="text-[10px] text-green-500 font-bold mt-1">REAL-TIME NETWORTH (MATURE)</p>
+                   <h3 className="text-4xl font-headline font-black">{stats.balance.toFixed(8)}</h3>
+                   <p className="text-[10px] text-green-500 font-black mt-2 tracking-widest">MATURE LIQUIDITY</p>
                 </div>
              </CardContent>
            </Card>
-           <Card className="bg-card border-border/50 shadow-xl border-t-4 border-t-accent">
-             <CardContent className="p-8 flex flex-col gap-4">
+           <Card className="bg-card border-border/50 shadow-2xl rounded-3xl border-t-4 border-t-accent">
+             <CardContent className="p-8 flex flex-col gap-5">
                 <div className="flex items-center justify-between">
-                   <p className="text-[10px] uppercase font-bold text-muted-foreground tracking-widest">Immature Balance</p>
-                   <Timer className="w-5 h-5 text-accent" />
+                   <p className="text-[10px] uppercase font-black text-muted-foreground tracking-widest">Immature Assets</p>
+                   <div className="p-2 bg-accent/10 rounded-xl"><Timer className="w-5 h-5 text-accent" /></div>
                 </div>
                 <div>
-                   <h3 className="text-3xl font-headline font-bold">{stats.immature_balance.toFixed(8)}</h3>
-                   <p className="text-[10px] text-muted-foreground font-bold mt-1">PENDING FINALITY</p>
+                   <h3 className="text-4xl font-headline font-black">{stats.immature_balance.toFixed(8)}</h3>
+                   <p className="text-[10px] text-muted-foreground font-black mt-2 tracking-widest">PENDING FINALITY</p>
                 </div>
              </CardContent>
            </Card>
-           <Card className="bg-card border-border/50 shadow-xl border-t-4 border-t-orange-500">
-             <CardContent className="p-8 flex flex-col gap-4">
+           <Card className="bg-card border-border/50 shadow-2xl rounded-3xl border-t-4 border-t-orange-500">
+             <CardContent className="p-8 flex flex-col gap-5">
                 <div className="flex items-center justify-between">
-                   <p className="text-[10px] uppercase font-bold text-muted-foreground tracking-widest">Network Hashrate</p>
-                   <Activity className="w-5 h-5 text-orange-500" />
+                   <p className="text-[10px] uppercase font-black text-muted-foreground tracking-widest">Global Pool Hashrate</p>
+                   <div className="p-2 bg-orange-500/10 rounded-xl"><Activity className="w-5 h-5 text-orange-500" /></div>
                 </div>
                 <div>
-                   <h3 className="text-3xl font-headline font-bold">142.5 TH/s</h3>
-                   <p className="text-[10px] text-muted-foreground font-bold mt-1">GLOBAL POOL AVG</p>
+                   <h3 className="text-4xl font-headline font-black">142.5 TH/s</h3>
+                   <p className="text-[10px] text-muted-foreground font-black mt-2 tracking-widest">NETWORK AVG</p>
                 </div>
              </CardContent>
            </Card>
-           <Card className="bg-card border-border/50 shadow-xl border-t-4 border-t-blue-500">
-             <CardContent className="p-8 flex flex-col gap-4">
+           <Card className="bg-card border-border/50 shadow-2xl rounded-3xl border-t-4 border-t-blue-500">
+             <CardContent className="p-8 flex flex-col gap-5">
                 <div className="flex items-center justify-between">
-                   <p className="text-[10px] uppercase font-bold text-muted-foreground tracking-widest">Lifetime Yield</p>
-                   <History className="w-5 h-5 text-blue-500" />
+                   <p className="text-[10px] uppercase font-black text-muted-foreground tracking-widest">Yield Aggregate</p>
+                   <div className="p-2 bg-blue-500/10 rounded-xl"><History className="w-5 h-5 text-blue-500" /></div>
                 </div>
                 <div>
-                   <h3 className="text-3xl font-headline font-bold">{stats.total_income.toFixed(8)}</h3>
-                   <p className="text-[10px] text-muted-foreground font-bold mt-1">CUMULATIVE EARNINGS</p>
+                   <h3 className="text-4xl font-headline font-black">{stats.total_income.toFixed(8)}</h3>
+                   <p className="text-[10px] text-muted-foreground font-black mt-2 tracking-widest">CUMULATIVE EARNINGS</p>
                 </div>
              </CardContent>
            </Card>
         </div>
 
-        <Card className="bg-card border-border/50 shadow-2xl overflow-hidden rounded-3xl">
-          <CardHeader className="flex flex-row items-center justify-between border-b border-border/50 bg-muted/20 p-8">
+        <Card className="bg-card border-border/50 shadow-2xl overflow-hidden rounded-[2.5rem]">
+          <CardHeader className="flex flex-row items-center justify-between border-b border-border/50 bg-muted/20 p-10">
              <div>
-                <CardTitle className="font-headline text-2xl">Verified Reward Ledger</CardTitle>
-                <CardDescription className="text-base mt-1">Live Multi-Chain Explorer Verification Logs</CardDescription>
+                <CardTitle className="font-headline text-3xl font-black">Verified Reward Ledger</CardTitle>
+                <CardDescription className="text-base mt-2 font-medium">Real-time Multi-Chain Explorer Verification Telemetry</CardDescription>
              </div>
              <div className="flex items-center gap-4">
-               <div className="flex items-center gap-3 px-5 py-2.5 bg-green-500/10 rounded-2xl border border-green-500/20">
-                  <div className="w-2 h-2 rounded-full bg-green-500 animate-pulse" />
-                  <span className="text-xs font-black text-green-500 uppercase tracking-tighter">NODE_LIVE</span>
+               <div className="flex items-center gap-3 px-6 py-3 bg-green-500/10 rounded-2xl border border-green-500/20">
+                  <div className="w-2.5 h-2.5 rounded-full bg-green-500 animate-pulse" />
+                  <span className="text-xs font-black text-green-500 uppercase tracking-widest">NETWORK_SECURE</span>
                </div>
              </div>
           </CardHeader>
@@ -279,53 +283,53 @@ export default function EarningsHub() {
               <table className="w-full text-left text-sm border-collapse">
                 <thead>
                   <tr className="border-b border-border/50 bg-muted/10">
-                    <th className="p-6 font-bold uppercase tracking-widest text-[11px] text-muted-foreground">Source & TX Metadata</th>
-                    <th className="p-6 font-bold uppercase tracking-widest text-[11px] text-muted-foreground">Blockchain Layer</th>
-                    <th className="p-6 font-bold uppercase tracking-widest text-[11px] text-muted-foreground text-right">Yield</th>
-                    <th className="p-6 font-bold uppercase tracking-widest text-[11px] text-muted-foreground text-center">Confirms</th>
-                    <th className="p-6 font-bold uppercase tracking-widest text-[11px] text-muted-foreground text-right">Verification</th>
+                    <th className="p-8 font-black uppercase tracking-[0.2em] text-[10px] text-muted-foreground">Source & TX Metadata</th>
+                    <th className="p-8 font-black uppercase tracking-[0.2em] text-[10px] text-muted-foreground">Network</th>
+                    <th className="p-8 font-black uppercase tracking-[0.2em] text-[10px] text-muted-foreground text-right">Yield</th>
+                    <th className="p-8 font-black uppercase tracking-[0.2em] text-[10px] text-muted-foreground text-center">Finality</th>
+                    <th className="p-8 font-black uppercase tracking-[0.2em] text-[10px] text-muted-foreground text-right">Audit Status</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border/50">
                   {dbRewards?.map((reward) => (
                     <tr key={reward.id} className="hover:bg-primary/[0.03] transition-all group">
-                      <td className="p-6">
-                        <div className="flex flex-col gap-1.5">
-                          <span className="font-bold text-sm text-foreground">{reward.source}</span>
-                          <span className="font-code text-[11px] text-muted-foreground truncate max-w-[200px] opacity-60">TXID: {reward.transactionHash}</span>
+                      <td className="p-8">
+                        <div className="flex flex-col gap-2">
+                          <span className="font-black text-sm text-foreground">{reward.source}</span>
+                          <span className="font-code text-[10px] text-muted-foreground truncate max-w-[220px] opacity-60">TX: {reward.transactionHash}</span>
                         </div>
                       </td>
-                      <td className="p-6">
-                        <Badge variant="secondary" className="rounded-lg uppercase text-[10px] font-black px-3 py-1 bg-muted/50 border border-border/50">{reward.asset} MAINNET</Badge>
+                      <td className="p-8">
+                        <Badge variant="outline" className="rounded-xl uppercase text-[10px] font-black px-4 py-1.5 bg-muted/30 border-border/50">{reward.asset} MAINNET</Badge>
                       </td>
-                      <td className="p-6 font-code text-right font-black text-accent text-base">
-                        +{reward.amount} <span className="text-[10px] opacity-60">{reward.asset}</span>
+                      <td className="p-8 font-code text-right font-black text-accent text-lg">
+                        +{reward.amount} <span className="text-[10px] opacity-40">{reward.asset}</span>
                       </td>
-                      <td className="p-6 text-center">
+                      <td className="p-8 text-center">
                         <div className="flex flex-col items-center">
-                           <span className={cn("font-black text-sm", reward.confirmations >= 6 ? "text-green-500" : "text-yellow-500")}>
+                           <span className={cn("font-black text-base", reward.confirmations >= 6 ? "text-green-500" : "text-yellow-500")}>
                              {reward.confirmations || 0}
                            </span>
-                           <span className="text-[9px] text-muted-foreground uppercase tracking-widest font-bold">Blocks</span>
+                           <span className="text-[9px] text-muted-foreground uppercase tracking-widest font-black opacity-60">CONFIRMS</span>
                         </div>
                       </td>
-                      <td className="p-6 text-right">
-                        <div className="flex items-center justify-end gap-5">
+                      <td className="p-8 text-right">
+                        <div className="flex items-center justify-end gap-6">
                           <div className="flex flex-col items-end">
                              <span className={cn(
-                               "text-[10px] font-black uppercase tracking-widest px-3 py-1 rounded-full border",
+                               "text-[10px] font-black uppercase tracking-widest px-4 py-1.5 rounded-full border",
                                reward.status === 'verified' ? 'text-green-500 border-green-500/20 bg-green-500/5' : 
                                reward.status === 'settled' ? 'text-primary border-primary/20 bg-primary/5' : 'text-yellow-500 border-yellow-500/20 bg-yellow-500/5'
                              )}>
                                {reward.status}
                              </span>
-                             <span className="text-[9px] text-muted-foreground mt-1 opacity-60">ID: {reward.id.slice(0, 8)}</span>
+                             <span className="text-[9px] text-muted-foreground mt-2 opacity-40 font-bold uppercase tracking-tighter">ID: {reward.id.slice(0, 10)}</span>
                           </div>
                           <a 
                             href={reward.explorerUrl} 
                             target="_blank" 
                             rel="noopener noreferrer"
-                            className="p-3 bg-muted/30 hover:bg-primary/20 rounded-2xl transition-all text-muted-foreground hover:text-primary"
+                            className="p-3.5 bg-muted/30 hover:bg-primary/20 rounded-2xl transition-all text-muted-foreground hover:text-primary border border-transparent hover:border-primary/30"
                           >
                             <ExternalLink className="w-5 h-5" />
                           </a>
@@ -335,10 +339,10 @@ export default function EarningsHub() {
                   ))}
                   {(!dbRewards || dbRewards.length === 0) && !rewardsLoading && (
                     <tr>
-                      <td colSpan={5} className="p-32 text-center text-muted-foreground">
-                        <div className="flex flex-col items-center gap-6 opacity-20">
-                          <BarChart3 className="w-20 h-20" />
-                          <p className="text-base font-black uppercase tracking-[0.4em]">Awaiting API Sync...</p>
+                      <td colSpan={5} className="p-40 text-center text-muted-foreground">
+                        <div className="flex flex-col items-center gap-8 opacity-10">
+                          <BarChart3 className="w-24 h-24" />
+                          <p className="text-xl font-black uppercase tracking-[0.5em]">Synchronizing Network Ledger...</p>
                         </div>
                       </td>
                     </tr>
