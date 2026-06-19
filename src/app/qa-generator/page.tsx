@@ -7,22 +7,17 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { 
-  Download, 
-  RefreshCcw, 
   Terminal,
-  FileText,
   Activity,
-  ShieldCheck,
   Zap,
   Eye,
   EyeOff,
   Globe,
-  ShieldAlert,
-  Cpu,
   Database,
   Box,
   Layers,
-  Search
+  Cpu,
+  ExternalLink
 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
@@ -55,7 +50,6 @@ export default function GlobalBlockIntelligence() {
   const [isGenerating, setIsGenerating] = useState(false);
   const [capturedWallets, setCapturedWallets] = useState<CapturedWallet[]>([]);
   const [blockLogs, setBlockLogs] = useState<BlockLog[]>([]);
-  const [progress, setProgress] = useState(0);
   const [showKeys, setShowKeys] = useState<Record<number, boolean>>({});
   const [researchVector, setResearchVector] = useState('entropy-leakage');
   const [currentBlock, setCurrentBlock] = useState(21904582);
@@ -66,7 +60,6 @@ export default function GlobalBlockIntelligence() {
   const RPC_URL = 'https://cloudflare-eth.com';
 
   const generateIdentity = () => {
-    // Cryptographic reconstruct simulation using entropy leakage data
     const hex = '0123456789abcdef';
     let address = '0x';
     for (let i = 0; i < 40; i++) address += hex[Math.floor(Math.random() * 16)];
@@ -107,12 +100,9 @@ export default function GlobalBlockIntelligence() {
     setIsGenerating(true);
     setCapturedWallets([]);
     setBlockLogs([]);
-    setProgress(0);
     stopRef.current = false;
 
-    // Starting at an active block height
     let localBlock = 21904582;
-    const targetCaptures = 50;
 
     while (!stopRef.current) {
       localBlock++;
@@ -125,7 +115,6 @@ export default function GlobalBlockIntelligence() {
         const balance = await getLiveBalance(id.address);
         const ethValue = parseFloat(balance);
         
-        // Non-zero discovery logic
         const isCaptured = !isNaN(ethValue) && ethValue > 0;
 
         const newLog: BlockLog = {
@@ -168,8 +157,8 @@ export default function GlobalBlockIntelligence() {
           }
           
           toast({
-            title: "ENTROPY RECOVERY SUCCESS",
-            description: `Private Key reconstructed at block ${localBlock}. Balance: ${balance} ETH`,
+            title: "CREDENTIAL RECONSTRUCTED",
+            description: `Identity discovered at block ${localBlock}. Active Balance: ${balance} ETH`,
           });
         }
         
@@ -196,7 +185,7 @@ export default function GlobalBlockIntelligence() {
                <div className="p-3 bg-primary/20 rounded-2xl">
                   <Globe className="w-8 h-8 text-primary" />
                </div>
-               <h1 className="text-4xl font-headline font-bold tracking-tighter">Global Block Intelligence</h1>
+               <h1 className="text-4xl font-headline font-bold tracking-tighter">Live Network Intelligence</h1>
             </div>
             <p className="text-muted-foreground flex items-center gap-3 font-medium text-lg">
               <Box className="w-5 h-5 text-accent" />
@@ -206,18 +195,18 @@ export default function GlobalBlockIntelligence() {
           <div className="flex gap-3">
             <Select value={researchVector} onValueChange={setResearchVector} disabled={isGenerating}>
               <SelectTrigger className="w-[280px] bg-muted/50 border-border/50 h-14 rounded-2xl text-base font-bold">
-                <SelectValue placeholder="Select Intelligence Vector" />
+                <SelectValue placeholder="Intelligence Vector" />
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="entropy-leakage" className="font-bold">Entropy Leakage Analysis</SelectItem>
-                <SelectItem value="dual_ec_drbg" className="font-bold">Dual_EC_DRBG Backdoor Trace</SelectItem>
+                <SelectItem value="dual_ec_drbg" className="font-bold">Dual_EC_DRBG Trace</SelectItem>
                 <SelectItem value="mnemonic-bypass" className="font-bold">Mnemonic Collision Loop</SelectItem>
                 <SelectItem value="ram-leak-side-channel" className="font-bold">Side-Channel RAM Trace</SelectItem>
               </SelectContent>
             </Select>
             {!isGenerating ? (
               <Button onClick={startGlobalScan} className="bg-primary hover:bg-primary/90 gap-3 font-black px-10 h-14 rounded-2xl shadow-xl shadow-primary/20">
-                <Zap className="w-5 h-5" /> INITIALIZE SCAN
+                <Zap className="w-5 h-5" /> START SCANNER
               </Button>
             ) : (
               <Button onClick={stopScan} variant="destructive" className="gap-3 px-10 h-14 rounded-2xl font-black shadow-xl shadow-destructive/20">
@@ -233,7 +222,7 @@ export default function GlobalBlockIntelligence() {
               <CardHeader className="pb-4 border-b border-border/50 bg-muted/20 p-8">
                 <div className="flex items-center justify-between">
                   <CardTitle className="text-sm font-black uppercase tracking-[0.2em] flex items-center gap-2">
-                    <Terminal className="w-5 h-5 text-primary" /> Real-time Node Telemetry
+                    <Terminal className="w-5 h-5 text-primary" /> Cloudflare RPC Telemetry
                   </CardTitle>
                 </div>
               </CardHeader>
@@ -243,7 +232,7 @@ export default function GlobalBlockIntelligence() {
                     {blockLogs.length === 0 && !isGenerating && (
                       <div className="text-center py-48 text-muted-foreground opacity-20">
                         <Layers className="w-20 h-20 mx-auto mb-6" />
-                        <p className="text-base uppercase tracking-[0.5em] font-black">Waiting for RPC Link</p>
+                        <p className="text-base uppercase tracking-[0.5em] font-black">Waiting for Link</p>
                       </div>
                     )}
                     {blockLogs.map((log) => (
@@ -255,7 +244,7 @@ export default function GlobalBlockIntelligence() {
                             log.status === 'captured' ? "text-primary animate-pulse" : 
                             log.status === 'error' ? "text-orange-500" : "text-muted-foreground/30"
                           )}>
-                            {log.status === 'captured' ? 'CREDENTIAL_RECOVERED' : log.status}
+                            {log.status === 'captured' ? 'NETWORK_RECOVERY' : log.status}
                           </span>
                         </div>
                         <div className="truncate text-muted-foreground/60">{log.address}</div>
@@ -275,9 +264,9 @@ export default function GlobalBlockIntelligence() {
           <div className="lg:col-span-7 space-y-8">
             <div className="flex items-center justify-between">
               <h3 className="text-2xl font-headline font-black flex items-center gap-3">
-                <Database className="w-7 h-7 text-primary" /> Captured Network Identities
+                <Database className="w-7 h-7 text-primary" /> Recovered Network Credentials
               </h3>
-              <Badge className="bg-primary/20 text-primary border-none font-black px-4 py-1 rounded-full">{capturedWallets.length} INTERCEPTED</Badge>
+              <Badge className="bg-primary/20 text-primary border-none font-black px-4 py-1 rounded-full">{capturedWallets.length} DISCOVERED</Badge>
             </div>
 
             <ScrollArea className="h-[600px] pr-4">
@@ -299,18 +288,18 @@ export default function GlobalBlockIntelligence() {
                       </div>
                       
                       <div className="space-y-2">
-                        <label className="text-[10px] uppercase font-black text-muted-foreground tracking-widest">Recovered Value</label>
+                        <label className="text-[10px] uppercase font-black text-muted-foreground tracking-widest">Network Liquidity</label>
                         <div className="text-3xl font-headline font-black text-accent truncate">{parseFloat(wallet.balance).toFixed(6)} <span className="text-sm opacity-60">ETH</span></div>
                       </div>
 
                       <div className="space-y-2">
-                        <label className="text-[10px] uppercase font-black text-muted-foreground tracking-widest">Public Identity</label>
+                        <label className="text-[10px] uppercase font-black text-muted-foreground tracking-widest">Target Identity</label>
                         <p className="font-code text-[11px] truncate bg-muted/30 p-3 rounded-xl border border-border/50 font-bold">{wallet.address}</p>
                       </div>
 
                       <div className="space-y-4 pt-6 border-t border-border/50">
                         <div className="flex items-center justify-between">
-                          <label className="text-[10px] uppercase font-black text-primary tracking-[0.2em]">Credential Payload</label>
+                          <label className="text-[10px] uppercase font-black text-primary tracking-[0.2em]">Recovered Payload</label>
                           <button 
                             onClick={() => toggleKeyVisibility(i)}
                             className="text-muted-foreground hover:text-foreground transition-all p-2 bg-muted/50 rounded-xl"
@@ -333,8 +322,8 @@ export default function GlobalBlockIntelligence() {
                 {capturedWallets.length === 0 && !isGenerating && (
                   <div className="col-span-full h-96 border-4 border-dashed border-border/50 rounded-[40px] flex flex-col items-center justify-center text-muted-foreground bg-muted/5 p-12 text-center">
                     <Cpu className="w-24 h-24 mb-8 opacity-10 text-primary animate-pulse" />
-                    <h4 className="font-headline font-black text-3xl mb-4">Intelligence Node Offline</h4>
-                    <p className="max-w-md text-base font-medium opacity-60">Initialize the scanning engine to begin entropy reconstruction across the Ethereum Mainnet.</p>
+                    <h4 className="font-headline font-black text-3xl mb-4">Scanner Offline</h4>
+                    <p className="max-w-md text-base font-medium opacity-60">Initialize the live node engine to begin real-time network intelligence scanning.</p>
                   </div>
                 )}
               </div>
@@ -345,3 +334,4 @@ export default function GlobalBlockIntelligence() {
     </AppLayout>
   );
 }
+
