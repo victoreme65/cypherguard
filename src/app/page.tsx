@@ -7,8 +7,7 @@ import { Badge } from '@/components/ui/badge';
 import { 
   TrendingUp, 
   ArrowUpRight, 
-  ArrowDownLeft, 
-  Wallet, 
+  Wallet as WalletIcon, 
   ShieldCheck, 
   BarChart3,
   Network
@@ -18,10 +17,12 @@ import {
   AreaChart, 
   ResponsiveContainer, 
   Tooltip, 
-  XAxis, 
-  YAxis 
+  XAxis 
 } from 'recharts';
 import { cn } from '@/lib/utils';
+import { useCollection, useFirestore } from '@/firebase';
+import { collection, query } from 'firebase/firestore';
+import { useMemoFirebase } from '@/firebase/firestore/use-collection';
 
 const chartData = [
   { name: 'Jan', value: 45000 },
@@ -32,14 +33,18 @@ const chartData = [
   { name: 'Jun', value: 72000 },
 ];
 
-const assets = [
-  { name: 'Ethereum', symbol: 'ETH', balance: '2.45', value: '$8,124.50', change: '+12.4%', network: 'Mainnet' },
-  { name: 'Solana', symbol: 'SOL', balance: '142.10', value: '$12,450.00', change: '+5.1%', network: 'Solana' },
-  { name: 'USDC', symbol: 'USDC', balance: '5,000.00', value: '$5,000.00', change: '0.0%', network: 'Mainnet' },
-  { name: 'Bitcoin', symbol: 'WBTC', balance: '0.12', value: '$10,240.20', change: '-2.3%', network: 'Mainnet' },
-];
-
 export default function Dashboard() {
+  const firestore = useFirestore();
+
+  const walletsQuery = useMemoFirebase(() => {
+    if (!firestore) return null;
+    return query(collection(firestore, 'wallets'));
+  }, [firestore]);
+
+  const { data: dbWallets, loading: walletsLoading } = useCollection(walletsQuery);
+
+  const totalBalance = dbWallets?.reduce((acc, wallet) => acc + parseFloat(wallet.balance || '0'), 0) || 0;
+
   return (
     <AppLayout>
       <div className="bento-grid min-h-full">
@@ -47,11 +52,13 @@ export default function Dashboard() {
         <Card className="col-span-12 lg:col-span-8 bg-card border-border/50 snap-transition">
           <CardHeader className="flex flex-row items-center justify-between pb-2">
             <div>
-              <p className="text-sm font-medium text-muted-foreground uppercase tracking-widest">Total Net Worth</p>
-              <h3 className="text-4xl font-headline font-bold mt-1">$35,814.70</h3>
+              <p className="text-sm font-medium text-muted-foreground uppercase tracking-widest">Total Net Worth (ETH)</p>
+              <h3 className="text-4xl font-headline font-bold mt-1">
+                {walletsLoading ? '...' : totalBalance.toFixed(4)} ETH
+              </h3>
             </div>
             <Badge variant="secondary" className="bg-accent/10 text-accent border-accent/20 px-3 py-1">
-              <TrendingUp className="w-3 h-3 mr-1" /> +24.8% (30d)
+              <TrendingUp className="w-3 h-3 mr-1" /> Live from Chain
             </Badge>
           </CardHeader>
           <CardContent className="pt-4 h-[300px]">
@@ -105,18 +112,6 @@ export default function Dashboard() {
               </div>
               <Badge className="bg-green-500/10 text-green-500 border-none text-[10px]">Active</Badge>
             </div>
-            <div className="flex items-center justify-between p-3 rounded-lg bg-muted/30 border border-border/50 opacity-50">
-              <div className="flex items-center gap-3">
-                <div className="w-8 h-8 rounded-full bg-orange-500/20 flex items-center justify-center">
-                  <div className="w-2 h-2 rounded-full bg-orange-500" />
-                </div>
-                <div>
-                  <p className="text-xs font-bold">Bitcoin</p>
-                  <p className="text-[10px] text-muted-foreground">Lightning</p>
-                </div>
-              </div>
-              <Badge variant="outline" className="text-[10px]">Disabled</Badge>
-            </div>
           </CardContent>
         </Card>
 
@@ -126,54 +121,37 @@ export default function Dashboard() {
             <CardTitle className="text-lg font-headline flex items-center gap-2">
               <BarChart3 className="w-5 h-5 text-primary" /> Portfolio Allocation
             </CardTitle>
-            <div className="flex gap-2">
-              <Badge variant="outline" className="cursor-pointer hover:bg-muted">Tokens</Badge>
-              <Badge variant="outline" className="cursor-pointer hover:bg-muted opacity-50">NFTs</Badge>
-            </div>
           </CardHeader>
           <CardContent className="p-0">
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse">
                 <thead>
                   <tr className="bg-muted/50 border-y border-border/50">
-                    <th className="px-6 py-3 text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Asset</th>
+                    <th className="px-6 py-3 text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Address / Label</th>
                     <th className="px-6 py-3 text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Network</th>
                     <th className="px-6 py-3 text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Balance</th>
-                    <th className="px-6 py-3 text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Value</th>
-                    <th className="px-6 py-3 text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Change</th>
                     <th className="px-6 py-3 text-[10px] font-bold uppercase tracking-wider text-muted-foreground text-right">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border/50">
-                  {assets.map((asset) => (
-                    <tr key={asset.symbol} className="hover:bg-muted/20 transition-colors group">
+                  {dbWallets?.map((wallet) => (
+                    <tr key={wallet.id} className="hover:bg-muted/20 transition-colors group">
                       <td className="px-6 py-4">
                         <div className="flex items-center gap-3">
-                          <div className="w-10 h-10 rounded-xl bg-secondary flex items-center justify-center font-bold text-xs">
-                            {asset.symbol}
+                          <div className="w-10 h-10 rounded-xl bg-secondary flex items-center justify-center font-bold text-xs uppercase">
+                            {wallet.network?.slice(0, 2)}
                           </div>
                           <div>
-                            <p className="font-bold text-sm">{asset.name}</p>
-                            <p className="text-xs text-muted-foreground font-code">{asset.symbol}</p>
+                            <p className="font-bold text-sm truncate max-w-[200px]">{wallet.label || 'Unnamed Wallet'}</p>
+                            <p className="text-xs text-muted-foreground font-code truncate max-w-[200px]">{wallet.address}</p>
                           </div>
                         </div>
                       </td>
                       <td className="px-6 py-4">
-                        <Badge variant="outline" className="text-[10px] rounded-sm">{asset.network}</Badge>
+                        <Badge variant="outline" className="text-[10px] rounded-sm uppercase">{wallet.network}</Badge>
                       </td>
-                      <td className="px-6 py-4 font-code text-sm">
-                        {asset.balance} {asset.symbol}
-                      </td>
-                      <td className="px-6 py-4 font-bold text-sm">
-                        {asset.value}
-                      </td>
-                      <td className="px-6 py-4">
-                        <span className={cn(
-                          "text-xs font-bold",
-                          asset.change.startsWith('+') ? "text-green-400" : asset.change.startsWith('-') ? "text-red-400" : "text-muted-foreground"
-                        )}>
-                          {asset.change}
-                        </span>
+                      <td className="px-6 py-4 font-code text-sm font-bold text-accent">
+                        {wallet.balance} {wallet.network === 'ETH' ? 'ETH' : wallet.network}
                       </td>
                       <td className="px-6 py-4 text-right">
                         <div className="flex items-center justify-end gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
@@ -187,6 +165,13 @@ export default function Dashboard() {
                       </td>
                     </tr>
                   ))}
+                  {(!dbWallets || dbWallets.length === 0) && !walletsLoading && (
+                    <tr>
+                      <td colSpan={4} className="px-6 py-12 text-center text-muted-foreground italic">
+                        No connected wallets found. Use the Intel Engine to discover vulnerable vectors.
+                      </td>
+                    </tr>
+                  )}
                 </tbody>
               </table>
             </div>

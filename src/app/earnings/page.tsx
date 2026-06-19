@@ -1,4 +1,3 @@
-
 "use client"
 
 import React, { useState, useEffect } from 'react';
@@ -17,22 +16,18 @@ import {
   Plus,
   RefreshCcw,
   CheckCircle2,
-  Clock,
-  Coins,
-  Cpu,
-  Server
+  Cpu
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { 
   Area, 
   AreaChart, 
   ResponsiveContainer, 
-  Tooltip, 
-  XAxis, 
-  YAxis,
-  BarChart,
-  Bar
+  Tooltip
 } from 'recharts';
+import { useCollection, useFirestore } from '@/firebase';
+import { collection, query, orderBy, limit } from 'firebase/firestore';
+import { useMemoFirebase } from '@/firebase/firestore/use-collection';
 
 const earningsData = [
   { time: '00:00', amount: 0.024 },
@@ -55,6 +50,14 @@ export default function EarningsHub() {
   const [syncProgress, setSyncProgress] = useState(0);
   const [isSyncing, setIsSyncing] = useState(false);
   const [liveCounter, setLiveCounter] = useState(35814.70);
+  const firestore = useFirestore();
+
+  const rewardsQuery = useMemoFirebase(() => {
+    if (!firestore) return null;
+    return query(collection(firestore, 'rewards'), orderBy('timestamp', 'desc'), limit(10));
+  }, [firestore]);
+
+  const { data: dbRewards, loading: rewardsLoading } = useCollection(rewardsQuery);
 
   useEffect(() => {
     const interval = setInterval(() => {
@@ -113,7 +116,7 @@ export default function EarningsHub() {
           <Card className="bg-card border-border/50">
             <CardContent className="p-6">
               <p className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground">Verified Events</p>
-              <h3 className="text-3xl font-headline font-bold mt-2">1,284</h3>
+              <h3 className="text-3xl font-headline font-bold mt-2">{dbRewards?.length || 0}</h3>
               <div className="flex items-center gap-2 mt-2 text-xs text-primary font-bold">
                 <ShieldCheck className="w-3 h-3" /> 100% On-Chain
               </div>
@@ -232,31 +235,34 @@ export default function EarningsHub() {
                     <th className="p-4 font-bold uppercase tracking-wider text-muted-foreground">Asset</th>
                     <th className="p-4 font-bold uppercase tracking-wider text-muted-foreground">Amount</th>
                     <th className="p-4 font-bold uppercase tracking-wider text-muted-foreground">Network Status</th>
-                    <th className="p-4 font-bold uppercase tracking-wider text-muted-foreground text-right">Audit</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border/50">
-                  {[...Array(5)].map((_, i) => (
-                    <tr key={i} className="hover:bg-muted/10 transition-colors">
-                      <td className="p-4 font-code text-muted-foreground">VER-0x{Math.random().toString(16).slice(2, 8).toUpperCase()}</td>
-                      <td className="p-4 font-bold">Mining Pool #0{i+1}</td>
+                  {dbRewards?.map((reward) => (
+                    <tr key={reward.id} className="hover:bg-muted/10 transition-colors">
+                      <td className="p-4 font-code text-muted-foreground truncate max-w-[150px]">{reward.transactionHash}</td>
+                      <td className="p-4 font-bold">{reward.source}</td>
                       <td className="p-4">
-                        <Badge variant="secondary" className="rounded-sm">BTC</Badge>
+                        <Badge variant="secondary" className="rounded-sm uppercase">{reward.asset}</Badge>
                       </td>
-                      <td className="p-4 font-code">0.000452 BTC</td>
+                      <td className="p-4 font-code">{reward.amount} {reward.asset}</td>
                       <td className="p-4">
                         <div className="flex items-center gap-2">
-                           <CheckCircle2 className="w-3 h-3 text-green-500" />
-                           <span className="text-green-500 font-bold uppercase tracking-tighter">Verified (32 Conf)</span>
+                           <CheckCircle2 className={cn("w-3 h-3", reward.status === 'verified' ? 'text-green-500' : 'text-yellow-500')} />
+                           <span className={cn("font-bold uppercase tracking-tighter", reward.status === 'verified' ? 'text-green-500' : 'text-yellow-500')}>
+                             {reward.status}
+                           </span>
                         </div>
-                      </td>
-                      <td className="p-4 text-right">
-                        <Button variant="ghost" size="sm" className="h-7 text-xs gap-1 hover:text-accent">
-                          <ArrowUpRight className="w-3 h-3" /> Explore
-                        </Button>
                       </td>
                     </tr>
                   ))}
+                  {(!dbRewards || dbRewards.length === 0) && !rewardsLoading && (
+                    <tr>
+                      <td colSpan={5} className="p-12 text-center text-muted-foreground italic">
+                        No rewards recorded in the verification layer.
+                      </td>
+                    </tr>
+                  )}
                 </tbody>
               </table>
             </div>

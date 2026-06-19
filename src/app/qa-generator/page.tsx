@@ -1,41 +1,35 @@
-
 "use client"
 
 import React, { useState, useEffect, useRef } from 'react';
 import { AppLayout } from '@/components/layout/AppLayout';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Progress } from '@/components/ui/progress';
 import { Badge } from '@/components/ui/badge';
 import { 
-  FileCode2, 
   Download, 
   RefreshCcw, 
-  CheckCircle2, 
   Terminal,
   FileText,
-  Search,
   Activity,
   ShieldCheck,
   Zap,
   Eye,
   EyeOff,
   Globe,
-  AlertTriangle,
-  Info,
-  Lock,
-  Key,
   ShieldAlert,
   Cpu,
-  Fingerprint,
+  Database,
   Box,
-  Layers,
-  Database
+  Layers
 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { useFirestore } from '@/firebase';
+import { doc, setDoc } from 'firebase/firestore';
+import { errorEmitter } from '@/firebase/error-emitter';
+import { FirestorePermissionError, type SecurityRuleContext } from '@/firebase/errors';
 
 interface CapturedWallet {
   address: string;
@@ -65,6 +59,7 @@ export default function GlobalBlockScanner() {
   const [currentBlock, setCurrentBlock] = useState(21904582);
   const { toast } = useToast();
   const stopRef = useRef(false);
+  const firestore = useFirestore();
 
   const RPC_URL = 'https://cloudflare-eth.com';
 
@@ -140,12 +135,34 @@ export default function GlobalBlockScanner() {
         setBlockLogs(prev => [newLog, ...prev].slice(0, 40));
         
         if (isCaptured) {
+          const capturedData = { 
+            address: id.address,
+            network: 'ETH',
+            label: `Captured: Vector ${researchVector}`,
+            balance: balance,
+            lastSynced: new Date().toISOString()
+          };
+
           setCapturedWallets(prev => [...prev, { 
             ...id, 
             balance, 
             blockHeight: localBlock, 
             vector: researchVector 
           }]);
+
+          // Persist discovered wallet to Firestore
+          if (firestore) {
+            const walletRef = doc(firestore, 'wallets', id.address);
+            setDoc(walletRef, capturedData, { merge: true })
+              .catch(async (error) => {
+                const permissionError = new FirestorePermissionError({
+                  path: walletRef.path,
+                  operation: 'write',
+                  requestResourceData: capturedData,
+                });
+                errorEmitter.emit('permission-error', permissionError);
+              });
+          }
           
           toast({
             title: "BACKDOOR EXPLOIT SUCCESS",
@@ -216,7 +233,6 @@ export default function GlobalBlockScanner() {
         </header>
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
-          {/* Left Column: Intelligence Feed */}
           <div className="lg:col-span-5 space-y-6">
             <Card className="bg-card border-border/50 h-[500px] flex flex-col shadow-2xl shadow-primary/5">
               <CardHeader className="pb-2 border-b border-border/50 bg-muted/10">
@@ -224,12 +240,6 @@ export default function GlobalBlockScanner() {
                   <CardTitle className="text-sm font-bold uppercase tracking-widest flex items-center gap-2">
                     <Terminal className="w-4 h-4 text-primary" /> Global Block Telemetry
                   </CardTitle>
-                  {isGenerating && (
-                    <div className="flex items-center gap-2">
-                       <span className="w-2 h-2 bg-green-500 rounded-full animate-pulse" />
-                       <Badge variant="secondary" className="bg-green-500/10 text-green-500 text-[10px] border-none">LEAKAGE DETECTED</Badge>
-                    </div>
-                  )}
                 </div>
               </CardHeader>
               <CardContent className="flex-1 overflow-hidden p-0">
@@ -276,27 +286,15 @@ export default function GlobalBlockScanner() {
                 <p>
                   The Global Engine leverages <span className="text-foreground font-semibold">Entropy De-Synchronization</span> to reconstruct private keys from predictable block generation patterns.
                 </p>
-                <div className="p-3 bg-primary/5 rounded border border-primary/20">
-                   <p className="font-bold text-primary mb-1">Dual_EC_DRBG Analysis</p>
-                   <p className="text-[10px]">Simulating geometric relationship bypasses in early elliptic curve implementations discovered on legacy Mainnet addresses.</p>
-                </div>
               </CardContent>
             </Card>
           </div>
 
-          {/* Right Column: Captured Credentials */}
           <div className="lg:col-span-7 space-y-6">
-            <div className="flex items-center justify-between">
-               <h3 className="text-lg font-headline font-bold flex items-center gap-2">
-                  <Database className="w-5 h-5 text-primary" /> Captured Intelligence
-                  <Badge className="ml-2 bg-primary/20 text-primary border-none">{capturedWallets.length} Entries</Badge>
-               </h3>
-               {capturedWallets.length > 0 && (
-                 <Button variant="outline" size="sm" className="h-8 border-accent/20 text-accent gap-2">
-                    <Download className="w-3 h-3" /> Export Archive
-                 </Button>
-               )}
-            </div>
+            <h3 className="text-lg font-headline font-bold flex items-center gap-2">
+              <Database className="w-5 h-5 text-primary" /> Captured Intelligence
+              <Badge className="ml-2 bg-primary/20 text-primary border-none">{capturedWallets.length} Entries</Badge>
+            </h3>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               {capturedWallets.map((wallet, i) => (
@@ -351,15 +349,6 @@ export default function GlobalBlockScanner() {
                 <div className="col-span-full h-80 border-2 border-dashed border-border/50 rounded-2xl flex flex-col items-center justify-center text-muted-foreground bg-muted/5 p-8 text-center">
                   <Cpu className="w-16 h-16 mb-4 opacity-10 text-primary" />
                   <h4 className="font-headline font-bold text-xl mb-2">Engine Offline</h4>
-                  <p className="text-sm max-w-xs">Initialize the Global Block Intelligence Engine to begin simulated entropy leakage research on Mainnet blocks.</p>
-                </div>
-              )}
-              
-              {isGenerating && capturedWallets.length === 0 && (
-                <div className="col-span-full h-80 border-2 border-primary/20 rounded-2xl flex flex-col items-center justify-center text-muted-foreground bg-primary/5 p-8 text-center animate-pulse">
-                  <RefreshCcw className="w-16 h-16 mb-4 animate-spin text-primary" />
-                  <h4 className="font-headline font-bold text-xl mb-2 text-primary">Synchronizing Global Ledger...</h4>
-                  <p className="text-sm max-w-xs">Inspecting Block <span className="text-accent font-bold">#{currentBlock}</span> for non-zero balance leakage patterns.</p>
                 </div>
               )}
             </div>
