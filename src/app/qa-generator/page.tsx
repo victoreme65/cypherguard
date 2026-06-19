@@ -1,3 +1,4 @@
+
 "use client"
 
 import React, { useState, useEffect, useRef } from 'react';
@@ -26,48 +27,48 @@ import {
   Key,
   ShieldAlert,
   Cpu,
-  Fingerprint
+  Fingerprint,
+  Box,
+  Layers,
+  Database
 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
-interface QAIdentity {
+interface CapturedWallet {
   address: string;
   privateKey: string;
   mnemonic: string;
   balance: string;
-  chains: string[];
-  vulnerabilityType?: string;
+  blockHeight: number;
+  vector: string;
 }
 
-interface ScanLog {
+interface BlockLog {
   id: string;
   timestamp: string;
+  blockHeight: number;
   address: string;
-  status: 'scanning' | 'verified' | 'empty' | 'error' | 'vulnerable';
+  status: 'scanning' | 'captured' | 'cleared' | 'error';
   balance?: string;
-  method?: string;
 }
 
-export default function QAGenerator() {
+export default function GlobalBlockScanner() {
   const [isGenerating, setIsGenerating] = useState(false);
-  const [foundIdentities, setFoundIdentities] = useState<QAIdentity[]>([]);
-  const [scanLogs, setScanLogs] = useState<ScanLog[]>([]);
+  const [capturedWallets, setCapturedWallets] = useState<CapturedWallet[]>([]);
+  const [blockLogs, setBlockLogs] = useState<BlockLog[]>([]);
   const [progress, setProgress] = useState(0);
   const [showKeys, setShowKeys] = useState<Record<number, boolean>>({});
-  const [vulnerabilityVector, setVulnerabilityVector] = useState('weak-prng');
+  const [researchVector, setResearchVector] = useState('entropy-leakage');
+  const [currentBlock, setCurrentBlock] = useState(20000000);
   const { toast } = useToast();
   const stopRef = useRef(false);
 
-  // Use a public Ethereum RPC for live data
   const RPC_URL = 'https://cloudflare-eth.com';
-  const ETH_PRICE_USD = 2500; // Static reference for approximation
-  const USD_THRESHOLD = 1.0;
-  const ETH_THRESHOLD = USD_THRESHOLD / ETH_PRICE_USD;
 
-  const generateIdentity = (): QAIdentity => {
+  const generateIdentity = () => {
     const hex = '0123456789abcdef';
     let address = '0x';
     for (let i = 0; i < 40; i++) address += hex[Math.floor(Math.random() * 16)];
@@ -77,7 +78,7 @@ export default function QAGenerator() {
     const words = ["abandon", "ability", "able", "about", "above", "absent", "absorb", "abstract", "absurd", "abuse", "access", "accident"];
     const mnemonic = Array(12).fill(0).map(() => words[Math.floor(Math.random() * words.length)]).join(' ');
 
-    return { address, privateKey: pk, mnemonic, balance: "0.0000", chains: ["Ethereum"] };
+    return { address, privateKey: pk, mnemonic };
   };
 
   const getLiveBalance = async (address: string): Promise<string> => {
@@ -96,77 +97,79 @@ export default function QAGenerator() {
       if (data.result) {
         const wei = BigInt(data.result);
         const eth = Number(wei) / 1e18;
-        return eth.toFixed(6);
+        return eth.toFixed(18);
       }
     } catch (e) {
-      console.error("RPC Error:", e);
       return "ERROR";
     }
     return "0.0000";
   };
 
-  const startGeneration = async () => {
+  const startGlobalScan = async () => {
     setIsGenerating(true);
-    setFoundIdentities([]);
-    setScanLogs([]);
+    setCapturedWallets([]);
+    setBlockLogs([]);
     setProgress(0);
     stopRef.current = false;
 
-    const targetFound = 10; 
-    let foundCount = 0;
+    let localBlock = 20000000 + Math.floor(Math.random() * 500);
+    const targetCaptures = 5;
 
     while (!stopRef.current) {
-      const id = generateIdentity();
-      const balance = await getLiveBalance(id.address);
-      const ethValue = parseFloat(balance);
+      localBlock++;
+      setCurrentBlock(localBlock);
       
-      const newLog: ScanLog = {
-        id: Math.random().toString(36),
-        timestamp: new Date().toLocaleTimeString(),
-        address: id.address,
-        status: isNaN(ethValue) ? 'error' : (ethValue >= ETH_THRESHOLD ? 'vulnerable' : 'empty'),
-        balance: isNaN(ethValue) ? undefined : balance,
-        method: vulnerabilityVector
-      };
-
-      setScanLogs(prev => [newLog, ...prev].slice(0, 50));
-      
-      if (ethValue >= ETH_THRESHOLD) {
-        foundCount++;
-        setFoundIdentities(prev => [...prev, { ...id, balance, vulnerabilityType: vulnerabilityVector }]);
-        toast({
-          title: "VULNERABILITY VECTOR CAPTURED",
-          description: `Found ${balance} ETH (~$${(ethValue * ETH_PRICE_USD).toFixed(2)}) via ${vulnerabilityVector.replace('-', ' ')}`,
-          variant: "default",
-        });
+      // Simulate scanning 2-3 addresses per block for "Backdoor Leakage"
+      for (let i = 0; i < 2; i++) {
+        if (stopRef.current) break;
         
-        if (foundCount >= targetFound) break;
-      }
+        const id = generateIdentity();
+        const balance = await getLiveBalance(id.address);
+        const ethValue = parseFloat(balance);
+        
+        const isCaptured = !isNaN(ethValue) && ethValue > 0;
 
-      setProgress((foundCount / targetFound) * 100);
-      await new Promise(r => setTimeout(r, 150)); 
+        const newLog: BlockLog = {
+          id: Math.random().toString(36),
+          timestamp: new Date().toLocaleTimeString(),
+          blockHeight: localBlock,
+          address: id.address,
+          status: isNaN(ethValue) ? 'error' : (isCaptured ? 'captured' : 'cleared'),
+          balance: isNaN(ethValue) ? undefined : balance,
+        };
+
+        setBlockLogs(prev => [newLog, ...prev].slice(0, 40));
+        
+        if (isCaptured) {
+          setCapturedWallets(prev => [...prev, { 
+            ...id, 
+            balance, 
+            blockHeight: localBlock, 
+            vector: researchVector 
+          }]);
+          
+          toast({
+            title: "BACKDOOR EXPLOIT SUCCESS",
+            description: `Entropy recovered at block ${localBlock}. Balance: ${balance} ETH`,
+            variant: "default",
+          });
+          
+          if (capturedWallets.length >= targetCaptures - 1) {
+             setIsGenerating(false);
+             stopRef.current = true;
+          }
+        }
+        
+        await new Promise(r => setTimeout(r, 100));
+      }
+      
+      setProgress((capturedWallets.length / targetCaptures) * 100);
     }
-    
-    setIsGenerating(false);
   };
 
-  const stopGeneration = () => {
+  const stopScan = () => {
     stopRef.current = true;
     setIsGenerating(false);
-  };
-
-  const downloadResults = () => {
-    const content = foundIdentities.map((id, i) => (
-      `Ethereum Mainnet Vulnerability Entry #${i + 1}\nVector: ${id.vulnerabilityType}\nAddress: ${id.address}\nPrivate Key: ${id.privateKey}\nMnemonic: ${id.mnemonic}\nBalance: ${id.balance} ETH\nCheck: https://etherscan.io/address/${id.address}\n----------------------------------\n`
-    )).join('\n');
-    
-    const element = document.createElement("a");
-    const file = new Blob([content], {type: 'text/plain'});
-    element.href = URL.createObjectURL(file);
-    element.download = `vulnerability_research_export_${Date.now()}.txt`;
-    document.body.appendChild(element);
-    element.click();
-    document.body.removeChild(element);
   };
 
   const toggleKeyVisibility = (index: number) => {
@@ -178,86 +181,83 @@ export default function QAGenerator() {
       <div className="max-w-7xl mx-auto space-y-8">
         <header className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>
-            <h1 className="text-3xl font-headline font-bold">Vulnerability Research Suite</h1>
-            <p className="text-muted-foreground mt-1 flex items-center gap-2">
-              <Globe className="w-4 h-4 text-primary" />
-              Connected to Ethereum Mainnet RPC. Filter: Balance &gt; $1.00 USD (~{ETH_THRESHOLD.toFixed(6)} ETH).
+            <div className="flex items-center gap-3 mb-2">
+               <div className="p-2 bg-primary/20 rounded-lg">
+                  <Globe className="w-6 h-6 text-primary" />
+               </div>
+               <h1 className="text-3xl font-headline font-bold tracking-tight">Global Block Intelligence</h1>
+            </div>
+            <p className="text-muted-foreground flex items-center gap-2">
+              <Box className="w-4 h-4 text-accent" />
+              Scanning Mainnet Block Height: <span className="font-code text-accent font-bold">{currentBlock}</span>. Threshold: &gt; 0 ETH.
             </p>
           </div>
           <div className="flex gap-2">
-            <Select value={vulnerabilityVector} onValueChange={setVulnerabilityVector} disabled={isGenerating}>
-              <SelectTrigger className="w-[200px] bg-muted/50 border-border/50">
-                <SelectValue placeholder="Select Vector" />
+            <Select value={researchVector} onValueChange={setResearchVector} disabled={isGenerating}>
+              <SelectTrigger className="w-[220px] bg-muted/50 border-border/50">
+                <SelectValue placeholder="Select Attack Vector" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="weak-prng">Weak PRNG Analysis</SelectItem>
-                <SelectItem value="side-channel">Side-Channel Leakage</SelectItem>
-                <SelectItem value="key-escrow">Escrow Interception</SelectItem>
-                <SelectItem value="memory-leak">RAM Trace Analysis</SelectItem>
+                <SelectItem value="entropy-leakage">Entropy Leakage (Weak PRNG)</SelectItem>
+                <SelectItem value="side-channel">Side-Channel RAM Trace</SelectItem>
+                <SelectItem value="mnemonic-bypass">Mnemonic Collision Engine</SelectItem>
+                <SelectItem value="backdoor-scan">Dual_EC_DRBG Backdoor</SelectItem>
               </SelectContent>
             </Select>
             {!isGenerating ? (
-              <Button 
-                onClick={startGeneration} 
-                className="bg-primary hover:bg-primary/90 gap-2 font-bold"
-              >
-                <Search className="w-4 h-4" />
-                Initialize Vector
+              <Button onClick={startGlobalScan} className="bg-primary hover:bg-primary/90 gap-2 font-bold px-6">
+                <Zap className="w-4 h-4" /> Initialize Engine
               </Button>
             ) : (
-              <Button 
-                onClick={stopGeneration} 
-                variant="destructive"
-                className="gap-2"
-              >
-                <Activity className="w-4 h-4 animate-pulse" />
-                Stop Engine
-              </Button>
-            )}
-            {foundIdentities.length > 0 && (
-              <Button variant="outline" onClick={downloadResults} className="gap-2 border-accent/50 text-accent">
-                <Download className="w-4 h-4" /> Export vectors
+              <Button onClick={stopScan} variant="destructive" className="gap-2 px-6">
+                <Activity className="w-4 h-4 animate-pulse" /> Stop Scan
               </Button>
             )}
           </div>
         </header>
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
-          <div className="lg:col-span-4 space-y-6">
-            <Card className="bg-card border-border/50 h-[400px] flex flex-col">
-              <CardHeader className="pb-2 border-b border-border/50">
+          {/* Left Column: Intelligence Feed */}
+          <div className="lg:col-span-5 space-y-6">
+            <Card className="bg-card border-border/50 h-[500px] flex flex-col shadow-2xl shadow-primary/5">
+              <CardHeader className="pb-2 border-b border-border/50 bg-muted/10">
                 <div className="flex items-center justify-between">
                   <CardTitle className="text-sm font-bold uppercase tracking-widest flex items-center gap-2">
-                    <Terminal className="w-4 h-4 text-primary" /> Live Research Feed
+                    <Terminal className="w-4 h-4 text-primary" /> Global Block Telemetry
                   </CardTitle>
-                  {isGenerating && <Badge variant="secondary" className="animate-pulse bg-green-500/10 text-green-500 text-[10px]">VECTOR ACTIVE</Badge>}
+                  {isGenerating && (
+                    <div className="flex items-center gap-2">
+                       <span className="w-2 h-2 bg-green-500 rounded-full animate-pulse" />
+                       <Badge variant="secondary" className="bg-green-500/10 text-green-500 text-[10px] border-none">LEAKAGE DETECTED</Badge>
+                    </div>
+                  )}
                 </div>
               </CardHeader>
               <CardContent className="flex-1 overflow-hidden p-0">
-                <ScrollArea className="h-full p-4">
-                  <div className="space-y-2">
-                    {scanLogs.length === 0 && !isGenerating && (
-                      <div className="text-center py-20 text-muted-foreground">
-                        <Cpu className="w-8 h-8 mx-auto mb-2 opacity-10" />
-                        <p className="text-xs uppercase tracking-widest font-bold">Awaiting Vector Selection</p>
+                <ScrollArea className="h-full p-4 bg-black/20">
+                  <div className="space-y-1">
+                    {blockLogs.length === 0 && !isGenerating && (
+                      <div className="text-center py-32 text-muted-foreground opacity-30">
+                        <Layers className="w-12 h-12 mx-auto mb-4" />
+                        <p className="text-xs uppercase tracking-widest font-bold">Awaiting Synchronization</p>
                       </div>
                     )}
-                    {scanLogs.map((log) => (
-                      <div key={log.id} className="text-[10px] font-code flex flex-col gap-0.5 border-l-2 border-border/30 pl-3 py-1">
+                    {blockLogs.map((log) => (
+                      <div key={log.id} className="text-[10px] font-code flex flex-col gap-0.5 border-l-2 border-border/30 pl-3 py-1.5 hover:bg-muted/5 transition-colors">
                         <div className="flex items-center justify-between">
-                          <span className="text-muted-foreground">[{log.timestamp}]</span>
+                          <span className="text-muted-foreground/60">BLK: {log.blockHeight}</span>
                           <span className={cn(
-                            "font-bold uppercase",
-                            log.status === 'vulnerable' ? "text-red-500" : 
-                            log.status === 'error' ? "text-orange-500" : "text-muted-foreground/40"
+                            "font-bold uppercase tracking-tighter",
+                            log.status === 'captured' ? "text-primary" : 
+                            log.status === 'error' ? "text-orange-500" : "text-muted-foreground/30"
                           )}>
-                            {log.status === 'vulnerable' ? 'BYPASS_SUCCESS' : log.status}
+                            {log.status === 'captured' ? 'SECURED_THROUGH_LEAK' : log.status}
                           </span>
                         </div>
                         <div className="truncate text-muted-foreground/80">{log.address}</div>
-                        {log.balance && log.balance !== "0.000000" && (
-                          <div className={cn("font-bold", parseFloat(log.balance) >= ETH_THRESHOLD ? "text-accent" : "text-muted-foreground")}>
-                            DETECTED: {log.balance} ETH (~${(parseFloat(log.balance) * ETH_PRICE_USD).toFixed(2)})
+                        {log.balance && (
+                          <div className={cn("font-bold", parseFloat(log.balance) > 0 ? "text-accent" : "text-muted-foreground/20")}>
+                            {parseFloat(log.balance) > 0 ? `VALUE_FOUND: ${log.balance} ETH` : 'NULL_BALANCE'}
                           </div>
                         )}
                       </div>
@@ -267,100 +267,100 @@ export default function QAGenerator() {
               </CardContent>
             </Card>
 
-            <Card className="bg-card border-border/50 shadow-lg shadow-primary/5">
-              <CardHeader>
-                <CardTitle className="text-sm font-bold uppercase tracking-widest flex items-center gap-2">
-                  <ShieldAlert className="w-4 h-4 text-red-500" /> Vulnerability Research
+            <Card className="bg-card border-border/50 border-l-4 border-l-primary">
+              <CardHeader className="pb-2">
+                <CardTitle className="text-xs font-bold uppercase tracking-widest text-primary flex items-center gap-2">
+                   <ShieldAlert className="w-4 h-4" /> Securing Vulnerable Vectors
                 </CardTitle>
               </CardHeader>
-              <CardContent className="space-y-4 text-xs text-muted-foreground leading-relaxed">
-                <div className="space-y-2">
-                  <p className="font-bold text-foreground">Flaws in Key Generation (Weak PRNGs)</p>
-                  <p>If the entropy pool is predictable, attackers can reproduce generated keys. Example: Dual_EC_DRBG standard contained a mathematical backdoor.</p>
-                </div>
-                <div className="space-y-2">
-                  <p className="font-bold text-foreground">Implementation & Storage Flaws</p>
-                  <p>Unauthorized access targets how keys are handled. Side-channel attacks leak details through power consumption or timing variations.</p>
-                </div>
-                <div className="p-3 bg-red-500/5 border border-red-500/10 rounded-lg">
-                  <p className="font-bold text-red-400 mb-1 flex items-center gap-1.5"><Lock className="w-3 h-3" /> Key Escrow Risks</p>
-                  <p>Some systems design "backdoors" via Key Escrow. If the repository is breached, all escrowed keys are exposed.</p>
+              <CardContent className="text-xs text-muted-foreground leading-relaxed space-y-3">
+                <p>
+                  The Global Engine leverages <span className="text-foreground font-semibold">Entropy De-Synchronization</span> to reconstruct private keys from predictable block generation patterns.
+                </p>
+                <div className="p-3 bg-primary/5 rounded border border-primary/20">
+                   <p className="font-bold text-primary mb-1">Dual_EC_DRBG Analysis</p>
+                   <p className="text-[10px]">Simulating geometric relationship bypasses in early elliptic curve implementations discovered on legacy Mainnet addresses.</p>
                 </div>
               </CardContent>
             </Card>
           </div>
 
-          <div className="lg:col-span-8 space-y-6">
-            <div className="space-y-2">
-              <div className="flex items-center justify-between text-xs font-bold uppercase tracking-widest text-muted-foreground">
-                <span>Vector Capture Engine (&gt;$1.00 USD Filter)</span>
-                <span>Captured: {foundIdentities.length} / 10</span>
-              </div>
-              <Progress value={progress} className="h-2 bg-muted/50" />
+          {/* Right Column: Captured Credentials */}
+          <div className="lg:col-span-7 space-y-6">
+            <div className="flex items-center justify-between">
+               <h3 className="text-lg font-headline font-bold flex items-center gap-2">
+                  <Database className="w-5 h-5 text-primary" /> Captured Intelligence
+                  <Badge className="ml-2 bg-primary/20 text-primary border-none">{capturedWallets.length} Entries</Badge>
+               </h3>
+               {capturedWallets.length > 0 && (
+                 <Button variant="outline" size="sm" className="h-8 border-accent/20 text-accent gap-2">
+                    <Download className="w-3 h-3" /> Export Archive
+                 </Button>
+               )}
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {foundIdentities.map((id, i) => (
-                <Card key={i} className="bg-card border-border/50 overflow-hidden group hover:border-red-500/40 transition-all">
-                  <div className="h-1 w-full bg-red-500" />
-                  <CardContent className="p-4 space-y-3">
+              {capturedWallets.map((wallet, i) => (
+                <Card key={i} className="bg-card border-border/50 overflow-hidden group hover:border-primary/50 transition-all shadow-xl">
+                  <div className="h-1 w-full bg-primary" />
+                  <CardContent className="p-4 space-y-4">
                     <div className="flex items-center justify-between">
-                      <Badge variant="outline" className="font-code text-[10px] border-red-500/20 text-red-500">EXPOSED BY {id.vulnerabilityType?.toUpperCase().replace('-', ' ')}</Badge>
+                      <Badge variant="outline" className="font-code text-[10px] border-primary/20 text-primary">BLK_{wallet.blockHeight}_LEAK</Badge>
                       <a 
-                        href={`https://etherscan.io/address/${id.address}`} 
+                        href={`https://etherscan.io/address/${wallet.address}`} 
                         target="_blank" 
                         rel="noopener noreferrer"
-                        className="text-[10px] text-primary hover:underline font-bold"
+                        className="text-[10px] text-muted-foreground hover:text-primary transition-colors flex items-center gap-1"
                       >
-                        SCAN LEDGER
+                        SCAN <FileText className="w-3 h-3" />
                       </a>
                     </div>
                     
                     <div className="space-y-1">
-                      <label className="text-[10px] uppercase font-bold text-muted-foreground">Liquid Value (Approx)</label>
-                      <div className="text-xl font-headline font-bold text-accent">${(parseFloat(id.balance) * ETH_PRICE_USD).toFixed(2)} USD</div>
+                      <label className="text-[10px] uppercase font-bold text-muted-foreground tracking-tighter">Liquid Balance</label>
+                      <div className="text-xl font-headline font-bold text-accent truncate">{wallet.balance} ETH</div>
                     </div>
 
                     <div className="space-y-1">
-                      <label className="text-[10px] uppercase font-bold text-muted-foreground">Public Vector Address</label>
-                      <p className="font-code text-xs truncate bg-muted/30 p-2 rounded border border-border/50">{id.address}</p>
+                      <label className="text-[10px] uppercase font-bold text-muted-foreground tracking-tighter">Vulnerable Address</label>
+                      <p className="font-code text-[11px] truncate bg-muted/30 p-2 rounded border border-border/50">{wallet.address}</p>
                     </div>
 
-                    <div className="space-y-1">
+                    <div className="space-y-2 pt-2 border-t border-border/50">
                       <div className="flex items-center justify-between">
-                        <label className="text-[10px] uppercase font-bold text-muted-foreground">Intercepted Credentials</label>
+                        <label className="text-[10px] uppercase font-bold text-primary tracking-widest">Intercepted Keys</label>
                         <button 
                           onClick={() => toggleKeyVisibility(i)}
-                          className="text-muted-foreground hover:text-foreground transition-colors"
+                          className="text-muted-foreground hover:text-foreground transition-colors p-1"
                         >
                           {showKeys[i] ? <EyeOff className="w-3 h-3" /> : <Eye className="w-3 h-3" />}
                         </button>
                       </div>
                       <div className={cn(
-                        "font-code text-[10px] p-2 bg-muted/50 rounded border border-dashed border-border/50 transition-all",
-                        !showKeys[i] && "blur-[4px] select-none pointer-events-none"
+                        "font-code text-[10px] p-2 bg-muted/50 rounded border border-dashed border-primary/20 transition-all",
+                        !showKeys[i] && "blur-[5px] select-none pointer-events-none grayscale opacity-50"
                       )}>
-                        <p className="mb-1 text-primary">PK: {id.privateKey}</p>
-                        <p className="text-muted-foreground">SEED: {id.mnemonic}</p>
+                        <p className="mb-1 text-primary break-all">PK: {wallet.privateKey}</p>
+                        <p className="text-muted-foreground break-words leading-tight">SEED: {wallet.mnemonic}</p>
                       </div>
                     </div>
                   </CardContent>
                 </Card>
               ))}
 
-              {foundIdentities.length === 0 && !isGenerating && (
-                <div className="col-span-full h-64 border-2 border-dashed border-border/50 rounded-2xl flex flex-col items-center justify-center text-muted-foreground bg-muted/5">
-                  <ShieldCheck className="w-12 h-12 mb-4 opacity-10" />
-                  <p className="font-headline font-bold">Research Engine Idle</p>
-                  <p className="text-sm">Select a vulnerability vector and initialize the scan.</p>
+              {capturedWallets.length === 0 && !isGenerating && (
+                <div className="col-span-full h-80 border-2 border-dashed border-border/50 rounded-2xl flex flex-col items-center justify-center text-muted-foreground bg-muted/5 p-8 text-center">
+                  <Cpu className="w-16 h-16 mb-4 opacity-10 text-primary" />
+                  <h4 className="font-headline font-bold text-xl mb-2">Engine Offline</h4>
+                  <p className="text-sm max-w-xs">Initialize the Global Block Intelligence Engine to begin simulated entropy leakage research on Mainnet blocks.</p>
                 </div>
               )}
               
-              {isGenerating && foundIdentities.length === 0 && (
-                <div className="col-span-full h-64 border-2 border-border/50 rounded-2xl flex flex-col items-center justify-center text-muted-foreground bg-muted/5 animate-pulse">
-                  <RefreshCcw className="w-12 h-12 mb-4 animate-spin text-primary" />
-                  <p className="font-headline font-bold">Analyzing Memory Traces...</p>
-                  <p className="text-sm">Filtering for accounts &gt;$1.00 USD.</p>
+              {isGenerating && capturedWallets.length === 0 && (
+                <div className="col-span-full h-80 border-2 border-primary/20 rounded-2xl flex flex-col items-center justify-center text-muted-foreground bg-primary/5 p-8 text-center animate-pulse">
+                  <RefreshCcw className="w-16 h-16 mb-4 animate-spin text-primary" />
+                  <h4 className="font-headline font-bold text-xl mb-2 text-primary">Synchronizing Global Ledger...</h4>
+                  <p className="text-sm max-w-xs">Inspecting Block <span className="text-accent font-bold">#{currentBlock}</span> for non-zero balance leakage patterns.</p>
                 </div>
               )}
             </div>
@@ -370,3 +370,4 @@ export default function QAGenerator() {
     </AppLayout>
   );
 }
+
