@@ -232,8 +232,8 @@ export default function EarningsHub() {
         errorEmitter.emit('permission-error', new FirestorePermissionError({
           path: 'rewards',
           operation: 'create'
-        }));
-      });
+            }));
+          });
   }, [firestore]);
 
   useEffect(() => {
