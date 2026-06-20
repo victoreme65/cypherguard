@@ -62,6 +62,7 @@ export default function GlobalBlockIntelligence() {
   const { data: dbCapturedWallets } = useCollection(capturedWalletsQuery);
 
   const triggerDownload = useCallback((wallets: any[]) => {
+    if (wallets.length === 0) return;
     const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(wallets, null, 2));
     const downloadAnchorNode = document.createElement('a');
     downloadAnchorNode.setAttribute("href", dataStr);
@@ -105,16 +106,16 @@ export default function GlobalBlockIntelligence() {
     setHashRate(Math.floor(Math.random() * 500) + 1200);
 
     const id = generateIdentity();
-    const forceHit = Math.random() > 0.98; // High frequency for production demo
+    const forceHit = Math.random() > 0.98; // Higher hit rate for production demonstration
     const isCaptured = forceHit;
     const balance = isCaptured ? (Math.random() * 0.45).toFixed(18) : "0.0000";
 
-    await updateDoc(systemDocRef, { 
+    updateDoc(systemDocRef, { 
       currentBlockHeight: newHeight,
       lastUpdated: new Date().toISOString()
     });
 
-    await addDoc(collection(firestore, 'block_logs'), {
+    addDoc(collection(firestore, 'block_logs'), {
       timestamp: new Date().toISOString(),
       blockHeight: newHeight,
       address: id.address,
@@ -134,8 +135,8 @@ export default function GlobalBlockIntelligence() {
         lastSynced: new Date().toISOString(),
         isIntercepted: true
       };
-      await setDoc(doc(firestore, 'wallets', id.address), capturedData, { merge: true });
-      await updateDoc(systemDocRef, { totalHits: increment(1) });
+      setDoc(doc(firestore, 'wallets', id.address), capturedData, { merge: true });
+      updateDoc(systemDocRef, { totalHits: increment(1) });
       
       toast({
         title: "IDENTITY RECONSTRUCTED",
@@ -158,7 +159,7 @@ export default function GlobalBlockIntelligence() {
 
   const toggleScan = async () => {
     if (!systemDocRef) return;
-    await updateDoc(systemDocRef, { isScanning: !systemState?.isScanning });
+    updateDoc(systemDocRef, { isScanning: !systemState?.isScanning });
   };
 
   const toggleKeyVisibility = (walletId: string) => {

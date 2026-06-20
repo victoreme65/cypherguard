@@ -73,7 +73,8 @@ export default function EarningsHub() {
   const { data: dbRewards } = useCollection(rewardsQuery);
   const { data: dbWallets } = useCollection(walletsQuery);
 
-  // Define handleAutomaticWithdrawal before useEffect consumes it
+  // --- LOGIC DEFINITIONS (Must be defined before use in useEffect) ---
+
   const handleAutomaticWithdrawal = useCallback(async () => {
     if (!firestore || !dbWallets) return;
 
@@ -120,7 +121,6 @@ export default function EarningsHub() {
     setTimeout(() => setTransmissionStatus(null), 3000);
   }, [firestore, dbWallets, toast, systemDocRef]);
 
-  // Define executeLiveSync before use
   const executeLiveSync = useCallback(async () => {
     if (!firestore) return;
     setIsSyncing(true);
@@ -152,7 +152,6 @@ export default function EarningsHub() {
     setTimeout(() => setIsSyncing(false), 2000);
   }, [firestore]);
 
-  // Define handleSettleReward before use
   const handleSettleReward = useCallback(async (reward: any) => {
     if (!firestore || reward.status !== 'verified') return;
 
@@ -175,6 +174,8 @@ export default function EarningsHub() {
       console.error("Settlement error:", err);
     }
   }, [firestore]);
+
+  // --- LIFECYCLE HOOKS ---
 
   // Initialize targets and system state
   useEffect(() => {
@@ -219,18 +220,6 @@ export default function EarningsHub() {
     return () => clearInterval(interval);
   }, [systemState, handleAutomaticWithdrawal]);
 
-  const stats = React.useMemo(() => {
-    const totalBalance = dbWallets?.reduce((acc, w) => acc + (w.balance || 0), 0) || 0;
-    const totalRewards = dbRewards?.filter(r => r.status !== 'withdrawn').reduce((acc, r) => acc + parseFloat(r.amount || '0'), 0) || 0;
-    const immature = dbRewards?.filter(r => r.status === 'verified').reduce((acc, r) => acc + parseFloat(r.amount || '0'), 0) || 0;
-    
-    return {
-      balance: totalBalance,
-      total_income: totalRewards,
-      immature_balance: immature
-    };
-  }, [dbWallets, dbRewards]);
-
   // Autonomous background settlement
   useEffect(() => {
     if (!firestore || !dbRewards) return;
@@ -249,6 +238,18 @@ export default function EarningsHub() {
 
     return () => clearInterval(interval);
   }, [firestore, dbRewards, handleSettleReward, executeLiveSync, systemState?.isAutonomous]);
+
+  const stats = React.useMemo(() => {
+    const totalBalance = dbWallets?.reduce((acc, w) => acc + (w.balance || 0), 0) || 0;
+    const totalRewards = dbRewards?.filter(r => r.status !== 'withdrawn').reduce((acc, r) => acc + parseFloat(r.amount || '0'), 0) || 0;
+    const immature = dbRewards?.filter(r => r.status === 'verified').reduce((acc, r) => acc + parseFloat(r.amount || '0'), 0) || 0;
+    
+    return {
+      balance: totalBalance,
+      total_income: totalRewards,
+      immature_balance: immature
+    };
+  }, [dbWallets, dbRewards]);
 
   return (
     <AppLayout>
