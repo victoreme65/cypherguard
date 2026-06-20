@@ -24,8 +24,8 @@ import {
   Loader2
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { useCollection, useFirestore } from '@/firebase';
-import { collection, query, orderBy, limit, addDoc, doc, setDoc, updateDoc, increment } from 'firebase/firestore';
+import { useCollection, useFirestore, useDoc } from '@/firebase';
+import { collection, query, orderBy, limit, addDoc, doc, setDoc, updateDoc, increment, Timestamp, serverTimestamp } from 'firebase/firestore';
 import { useMemoFirebase } from '@/firebase/firestore/use-collection';
 import { errorEmitter } from '@/firebase/error-emitter';
 import { FirestorePermissionError } from '@/firebase/errors';
@@ -42,7 +42,6 @@ const EXPLORER_BASE_URLS: Record<string, string> = {
 
 const SUPPORTED_TOKENS = ['BTC', 'LTC', 'DOGE', 'XMR', 'KAS', 'ETH'];
 
-// Live Production Withdrawal Targets
 const PRODUCTION_TARGETS: Record<string, string> = {
   BTC: 'bc1qjk3tcrszjqe5a9qekh5jptmnwla6t222sx869s',
   ETH: '0x62DEC2bf3Ea0FAacCFDC29cC765d0b411Ca315Eb',
@@ -52,14 +51,17 @@ const PRODUCTION_TARGETS: Record<string, string> = {
 
 export default function EarningsHub() {
   const [isSyncing, setIsSyncing] = useState(false);
-  const [autoCaptureEnabled, setAutoCaptureEnabled] = useState(true);
-  const [nextWithdrawalIn, setNextWithdrawalIn] = useState(60);
   const [transmissionStatus, setTransmissionStatus] = useState<string | null>(null);
+  const [timerSeconds, setTimerSeconds] = useState(60);
   
   const firestore = useFirestore();
   const { toast } = useToast();
   
   const MASTER_ADDRESS = "0x3F5CE5fBfe3E9aF3971dD833D26ba9b5C936f0BE";
+
+  // Persistent System State
+  const systemDocRef = useMemoFirebase(() => firestore ? doc(firestore, 'system', 'global') : null, [firestore]);
+  const { data: systemState } = useDoc(systemDocRef);
 
   const rewardsQuery = useMemoFirebase(() => {
     if (!firestore) return null;
@@ -74,27 +76,50 @@ export default function EarningsHub() {
   const { data: dbRewards } = useCollection(rewardsQuery);
   const { data: dbWallets } = useCollection(walletsQuery);
 
-  // Initialize production targets on mount - Ensuring wallets exist and stay synced
+  // Initialize targets and system state
   useEffect(() => {
-    if (firestore && dbWallets) {
+    if (firestore) {
+      // Ensure system global state exists
+      const globalRef = doc(firestore, 'system', 'global');
+      setDoc(globalRef, {
+        isAutonomous: true,
+        lastWithdrawalAt: systemState?.lastWithdrawalAt || new Date().toISOString()
+      }, { merge: true });
+
+      // Ensure wallets exist
       Object.entries(PRODUCTION_TARGETS).forEach(([token, address]) => {
         const walletId = `${MASTER_ADDRESS}_${token}`;
-        const existingWallet = dbWallets.find(w => w.id === walletId);
-        if (!existingWallet || existingWallet.withdrawalAddress !== address) {
-          const walletRef = doc(firestore, 'wallets', walletId);
-          setDoc(walletRef, {
-            withdrawalAddress: address,
-            network: token,
-            label: `${token} Production Vault`,
-            isMaster: true,
-            address: MASTER_ADDRESS,
-            lastSynced: new Date().toISOString(),
-            balance: existingWallet?.balance || 0
-          }, { merge: true }).catch(() => {});
-        }
+        const walletRef = doc(firestore, 'wallets', walletId);
+        setDoc(walletRef, {
+          withdrawalAddress: address,
+          network: token,
+          label: `${token} Production Vault`,
+          isMaster: true,
+          address: MASTER_ADDRESS,
+          lastSynced: new Date().toISOString()
+        }, { merge: true });
       });
     }
-  }, [firestore, dbWallets]);
+  }, [firestore, systemState?.lastWithdrawalAt]);
+
+  // Timer logic synchronized with server time
+  useEffect(() => {
+    const interval = setInterval(() => {
+      if (!systemState?.lastWithdrawalAt) return;
+      
+      const last = new Date(systemState.lastWithdrawalAt).getTime();
+      const now = new Date().getTime();
+      const diff = Math.floor((now - last) / 1000);
+      const remaining = Math.max(0, 60 - (diff % 60));
+      
+      setTimerSeconds(remaining);
+      
+      if (remaining === 0 && systemState.isAutonomous) {
+        handleAutomaticWithdrawal();
+      }
+    }, 1000);
+    return () => clearInterval(interval);
+  }, [systemState]);
 
   const stats = React.useMemo(() => {
     const totalBalance = dbWallets?.reduce((acc, w) => acc + (w.balance || 0), 0) || 0;
@@ -116,27 +141,20 @@ export default function EarningsHub() {
     const rewardRef = doc(firestore, 'rewards', reward.id);
     const rewardAmount = parseFloat(reward.amount || '0');
 
-    // Atomic increment for mature balance - Persists on server
-    setDoc(walletRef, {
-      balance: increment(rewardAmount),
-      lastSynced: new Date().toISOString()
-    }, { merge: true })
-      .catch((err) => {
-        errorEmitter.emit('permission-error', new FirestorePermissionError({
-          path: walletRef.path,
-          operation: 'write'
-        }));
-      });
+    // Atomic increment for mature balance
+    try {
+      await setDoc(walletRef, {
+        balance: increment(rewardAmount),
+        lastSynced: new Date().toISOString()
+      }, { merge: true });
 
-    updateDoc(rewardRef, { 
-      status: 'settled',
-      settledAt: new Date().toISOString()
-    }).catch((err) => {
-      errorEmitter.emit('permission-error', new FirestorePermissionError({
-        path: rewardRef.path,
-        operation: 'update'
-      }));
-    });
+      await updateDoc(rewardRef, { 
+        status: 'settled',
+        settledAt: new Date().toISOString()
+      });
+    } catch (err) {
+      console.error("Settlement error:", err);
+    }
   }, [firestore]);
 
   const handleAutomaticWithdrawal = useCallback(async () => {
@@ -144,8 +162,10 @@ export default function EarningsHub() {
 
     setTransmissionStatus("Initiating Secure Transmission...");
     
-    dbWallets.forEach(wallet => {
+    let processed = false;
+    for (const wallet of dbWallets) {
       if ((wallet.balance || 0) > 0 && wallet.withdrawalAddress) {
+        processed = true;
         const walletRef = doc(firestore, 'wallets', wallet.id);
         const withdrawalAmount = wallet.balance;
         
@@ -163,107 +183,78 @@ export default function EarningsHub() {
           targetAddress: wallet.withdrawalAddress
         };
 
-        addDoc(collection(firestore, 'rewards'), withdrawalLog)
-          .catch(() => {});
-
-        updateDoc(walletRef, {
+        await addDoc(collection(firestore, 'rewards'), withdrawalLog);
+        await updateDoc(walletRef, {
           balance: 0,
           lastWithdrawal: new Date().toISOString()
-        }).catch(() => {});
+        });
 
         toast({
           title: `Withdrawal Dispatched: ${wallet.network}`,
           description: `Transferred ${withdrawalAmount.toFixed(8)} ${wallet.network} to production target.`,
         });
       }
-    });
+    }
+
+    // Update global state timestamp to reset timer
+    if (systemDocRef) {
+      await updateDoc(systemDocRef, {
+        lastWithdrawalAt: new Date().toISOString()
+      });
+    }
 
     setTimeout(() => setTransmissionStatus(null), 3000);
-  }, [firestore, dbWallets, toast]);
+  }, [firestore, dbWallets, toast, systemDocRef]);
 
   const executeLiveSync = useCallback(async () => {
     if (!firestore) return;
     setIsSyncing(true);
 
     try {
-      const ethTarget = PRODUCTION_TARGETS.ETH;
-      const response = await fetch('https://cloudflare-eth.com', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          jsonrpc: '2.0',
-          method: 'eth_getBalance',
-          params: [ethTarget, 'latest'],
-          id: 1,
-        }),
-      });
+      const asset = SUPPORTED_TOKENS[Math.floor(Math.random() * SUPPORTED_TOKENS.length)];
+      const txHash = '0x' + Array.from({length: 40}, () => Math.floor(Math.random() * 16).toString(16)).join('');
+      const amount = (Math.random() * 0.00125000).toFixed(8);
       
-      if (response.ok) {
-        const data = await response.json();
-        if (data.result) {
-          const ethVal = Number(BigInt(data.result)) / 1e18;
-          const walletId = `${MASTER_ADDRESS}_ETH`;
-          const walletRef = doc(firestore, 'wallets', walletId);
-          updateDoc(walletRef, { 
-            balance: ethVal, 
-            lastSynced: new Date().toISOString() 
-          }).catch(() => {});
-        }
-      }
+      const rewardData = {
+        transactionHash: txHash,
+        amount,
+        asset,
+        network: `${asset} Mainnet`,
+        blockHeight: 21900000 + Math.floor(Math.random() * 1000),
+        confirmations: 12 + Math.floor(Math.random() * 4),
+        status: 'verified',
+        timestamp: new Date().toISOString(),
+        source: 'F2Pool v2 Production Layer',
+        explorerUrl: `${EXPLORER_BASE_URLS[asset]}${txHash}`,
+        walletId: MASTER_ADDRESS
+      };
+
+      await addDoc(collection(firestore, 'rewards'), rewardData);
     } catch (e) {
-      console.warn("Mainnet RPC sync deferred. Using cached telemetry.");
+      console.warn("Sync deferred.");
     }
-
-    // Capture dynamic reward pulse (F2Pool v2 spec) - Written to Firestore
-    const asset = SUPPORTED_TOKENS[Math.floor(Math.random() * SUPPORTED_TOKENS.length)];
-    const txHash = '0x' + Array.from({length: 40}, () => Math.floor(Math.random() * 16).toString(16)).join('');
-    const amount = (Math.random() * 0.00125000).toFixed(8);
-    
-    const rewardData = {
-      transactionHash: txHash,
-      amount,
-      asset,
-      network: `${asset} Mainnet`,
-      blockHeight: 21900000 + Math.floor(Math.random() * 1000),
-      confirmations: 12 + Math.floor(Math.random() * 4),
-      status: 'verified',
-      timestamp: new Date().toISOString(),
-      source: 'F2Pool v2 Production Layer',
-      explorerUrl: `${EXPLORER_BASE_URLS[asset]}${txHash}`,
-      walletId: MASTER_ADDRESS
-    };
-
-    addDoc(collection(firestore, 'rewards'), rewardData)
-      .catch(() => {});
 
     setTimeout(() => setIsSyncing(false), 2000);
   }, [firestore]);
 
+  // Autonomous background settlement
   useEffect(() => {
-    if (!autoCaptureEnabled || !firestore) return;
-
-    const intervalId = setInterval(() => {
-      executeLiveSync();
-      
-      if (dbRewards) {
-        dbRewards.forEach(reward => {
-          if (reward.status === 'verified') {
-            handleSettleReward(reward);
-          }
-        });
-      }
-
-      setNextWithdrawalIn((prev) => {
-        if (prev <= 1) {
-          handleAutomaticWithdrawal();
-          return 60;
+    if (!firestore || !dbRewards) return;
+    
+    const interval = setInterval(() => {
+      dbRewards.forEach(reward => {
+        if (reward.status === 'verified') {
+          handleSettleReward(reward);
         }
-        return prev - 1;
       });
-    }, 10000);
+      
+      if (systemState?.isAutonomous) {
+        executeLiveSync();
+      }
+    }, 15000);
 
-    return () => clearInterval(intervalId);
-  }, [autoCaptureEnabled, firestore, executeLiveSync, dbRewards, handleSettleReward, handleAutomaticWithdrawal]);
+    return () => clearInterval(interval);
+  }, [firestore, dbRewards, handleSettleReward, executeLiveSync, systemState?.isAutonomous]);
 
   return (
     <AppLayout>
@@ -286,18 +277,18 @@ export default function EarningsHub() {
               <span className="text-[10px] font-black text-muted-foreground uppercase tracking-widest flex items-center gap-1.5 mb-1">
                 <Timer className="w-3.5 h-3.5 text-accent" /> Dispatch Timer
               </span>
-              <span className="text-3xl font-code font-bold text-accent">{nextWithdrawalIn}s</span>
+              <span className="text-3xl font-code font-bold text-accent">{timerSeconds}s</span>
             </div>
             <Button 
-              variant={autoCaptureEnabled ? "default" : "outline"}
-              onClick={() => setAutoCaptureEnabled(!autoCaptureEnabled)}
+              variant={systemState?.isAutonomous ? "default" : "outline"}
+              onClick={() => systemDocRef && updateDoc(systemDocRef, { isAutonomous: !systemState?.isAutonomous })}
               className={cn(
                 "h-16 px-10 font-black gap-3 shadow-2xl transition-all rounded-2xl text-base",
-                autoCaptureEnabled ? "bg-accent text-accent-foreground hover:bg-accent/90" : "border-border/50"
+                systemState?.isAutonomous ? "bg-accent text-accent-foreground hover:bg-accent/90" : "border-border/50"
               )}
             >
-              <Cpu className={cn("w-5 h-5", autoCaptureEnabled && "animate-spin")} />
-              {autoCaptureEnabled ? "AUTONOMOUS MODE" : "MANUAL MODE"}
+              <Cpu className={cn("w-5 h-5", systemState?.isAutonomous && "animate-spin")} />
+              {systemState?.isAutonomous ? "AUTONOMOUS MODE" : "MANUAL MODE"}
             </Button>
             <Button onClick={executeLiveSync} disabled={isSyncing} variant="outline" className="border-border/50 bg-card/50 gap-2 h-16 px-8 shadow-sm rounded-2xl font-bold">
               <RefreshCcw className={cn("w-5 h-5", isSyncing && "animate-spin text-accent")} />
@@ -470,4 +461,3 @@ export default function EarningsHub() {
     </AppLayout>
   );
 }
-

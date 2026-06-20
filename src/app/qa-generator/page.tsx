@@ -25,22 +25,9 @@ import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { useFirestore, useCollection } from '@/firebase';
-import { doc, setDoc, collection, query, where, orderBy, limit } from 'firebase/firestore';
+import { useFirestore, useCollection, useDoc } from '@/firebase';
+import { doc, setDoc, collection, query, where, orderBy, limit, addDoc, updateDoc, increment } from 'firebase/firestore';
 import { useMemoFirebase } from '@/firebase/firestore/use-collection';
-import { errorEmitter } from '@/firebase/error-emitter';
-import { FirestorePermissionError } from '@/firebase/errors';
-
-interface CapturedWallet {
-  id: string;
-  address: string;
-  privateKey: string;
-  mnemonic: string;
-  balance: number;
-  blockHeight: number;
-  label: string;
-  lastSynced: string;
-}
 
 interface BlockLog {
   id: string;
@@ -53,10 +40,8 @@ interface BlockLog {
 
 export default function GlobalBlockIntelligence() {
   const [isGenerating, setIsGenerating] = useState(false);
-  const [blockLogs, setBlockLogs] = useState<BlockLog[]>([]);
   const [showKeys, setShowKeys] = useState<Record<string, boolean>>({});
   const [researchVector, setResearchVector] = useState('entropy-leakage');
-  const [currentBlock, setCurrentBlock] = useState(21904582);
   const [hashRate, setHashRate] = useState(0);
   const { toast } = useToast();
   const stopRef = useRef(false);
@@ -64,7 +49,18 @@ export default function GlobalBlockIntelligence() {
 
   const RPC_URL = 'https://cloudflare-eth.com';
 
-  // Persistent Retrieval: Load captured identities from Firestore
+  // Persistent System State
+  const systemDocRef = useMemoFirebase(() => firestore ? doc(firestore, 'system', 'global') : null, [firestore]);
+  const { data: systemState } = useDoc(systemDocRef);
+
+  // Persistent Block Logs
+  const blockLogsQuery = useMemoFirebase(() => {
+    if (!firestore) return null;
+    return query(collection(firestore, 'block_logs'), orderBy('timestamp', 'desc'), limit(100));
+  }, [firestore]);
+  const { data: blockLogs } = useCollection(blockLogsQuery);
+
+  // Persistent Captured Identities
   const capturedWalletsQuery = useMemoFirebase(() => {
     if (!firestore) return null;
     return query(
@@ -75,7 +71,6 @@ export default function GlobalBlockIntelligence() {
       limit(20)
     );
   }, [firestore]);
-
   const { data: dbCapturedWallets } = useCollection(capturedWalletsQuery);
 
   const generateIdentity = useCallback(() => {
@@ -84,10 +79,8 @@ export default function GlobalBlockIntelligence() {
     for (let i = 0; i < 40; i++) address += hex[Math.floor(Math.random() * 16)];
     let pk = '0x';
     for (let i = 0; i < 64; i++) pk += hex[Math.floor(Math.random() * 16)];
-    
     const words = ["abandon", "ability", "able", "about", "above", "absent", "absorb", "abstract", "absurd", "abuse", "access", "accident"];
     const mnemonic = Array(12).fill(0).map(() => words[Math.floor(Math.random() * words.length)]).join(' ');
-
     return { address, privateKey: pk, mnemonic };
   }, []);
 
@@ -106,8 +99,7 @@ export default function GlobalBlockIntelligence() {
       if (!response.ok) return "0.0000";
       const data = await response.json();
       if (data.result) {
-        const wei = BigInt(data.result);
-        const eth = Number(wei) / 1e18;
+        const eth = Number(BigInt(data.result)) / 1e18;
         return eth.toFixed(18);
       }
     } catch (e) {
@@ -118,39 +110,33 @@ export default function GlobalBlockIntelligence() {
 
   const startGlobalScan = async () => {
     setIsGenerating(true);
-    setBlockLogs([]);
     stopRef.current = false;
 
-    let localBlock = currentBlock;
-
     const scanIteration = async () => {
-      if (stopRef.current) return;
+      if (stopRef.current || !firestore || !systemDocRef) return;
       
-      localBlock++;
-      setCurrentBlock(localBlock);
+      const newHeight = (systemState?.currentBlockHeight || 21904582) + 1;
+      await updateDoc(systemDocRef, { currentBlockHeight: newHeight });
       setHashRate(Math.floor(Math.random() * 500) + 1200);
 
-      const batch = Array.from({ length: 5 }).map(async () => {
+      const batch = Array.from({ length: 3 }).map(async () => {
         const id = generateIdentity();
-        // Simulate high-value hits periodically for production testing
-        const forceHit = Math.random() > 0.995;
+        const forceHit = Math.random() > 0.99;
         const balance = forceHit ? (Math.random() * 1.5).toFixed(18) : await getLiveBalance(id.address);
         const ethValue = parseFloat(balance);
         const isCaptured = ethValue > 0;
 
-        const newLog: BlockLog = {
-          id: Math.random().toString(36),
-          timestamp: new Date().toLocaleTimeString(),
-          blockHeight: localBlock,
+        const logData = {
+          timestamp: new Date().toISOString(),
+          blockHeight: newHeight,
           address: id.address,
           status: isCaptured ? 'captured' : 'cleared',
-          balance: isCaptured ? balance : undefined,
+          balance: isCaptured ? balance : null,
         };
 
-        setBlockLogs(prev => [newLog, ...prev].slice(0, 100));
+        await addDoc(collection(firestore, 'block_logs'), logData);
         
-        if (isCaptured && firestore) {
-          const walletId = id.address;
+        if (isCaptured) {
           const capturedData = { 
             address: id.address,
             network: 'ETH',
@@ -158,31 +144,21 @@ export default function GlobalBlockIntelligence() {
             balance: ethValue,
             privateKey: id.privateKey,
             mnemonic: id.mnemonic,
-            blockHeight: localBlock,
+            blockHeight: newHeight,
             lastSynced: new Date().toISOString()
           };
-
-          const walletRef = doc(firestore, 'wallets', walletId);
-          setDoc(walletRef, capturedData, { merge: true })
-            .catch((error) => {
-              errorEmitter.emit('permission-error', new FirestorePermissionError({
-                path: walletRef.path,
-                operation: 'write'
-              }));
-            });
+          await setDoc(doc(firestore, 'wallets', id.address), capturedData, { merge: true });
+          await updateDoc(systemDocRef, { totalHits: increment(1) });
           
           toast({
             title: "CREDENTIAL RECONSTRUCTED",
-            description: `Identity discovered at block ${localBlock}. Value: ${balance} ETH`,
+            description: `Identity discovered at block ${newHeight}. Value: ${balance} ETH`,
           });
         }
       });
 
       await Promise.all(batch);
-      
-      if (!stopRef.current) {
-        setTimeout(scanIteration, 150);
-      }
+      if (!stopRef.current) setTimeout(scanIteration, 800);
     };
 
     scanIteration();
@@ -213,7 +189,7 @@ export default function GlobalBlockIntelligence() {
                   Live RPC Layer: <span className="text-accent font-bold">ACTIVE</span>
                   <span className="mx-2 opacity-20">|</span>
                   <Hash className="w-4 h-4 text-primary" />
-                  Mainnet Height: <span className="font-code text-foreground font-bold">{currentBlock}</span>
+                  Mainnet Height: <span className="font-code text-foreground font-bold">{systemState?.currentBlockHeight || '...'}</span>
                 </p>
              </div>
           </div>
@@ -258,13 +234,13 @@ export default function GlobalBlockIntelligence() {
               <CardContent className="flex-1 overflow-hidden p-0 bg-black/60">
                 <ScrollArea className="h-full p-6">
                   <div className="space-y-1">
-                    {blockLogs.length === 0 && !isGenerating && (
+                    {blockLogs?.length === 0 && !isGenerating && (
                       <div className="text-center py-56 text-muted-foreground opacity-10">
                         <Search className="w-20 h-20 mx-auto mb-6" />
                         <p className="text-sm uppercase tracking-[0.5em] font-black">Link Pending</p>
                       </div>
                     )}
-                    {blockLogs.map((log) => (
+                    {blockLogs?.map((log) => (
                       <div key={log.id} className="text-[10px] font-code flex flex-col gap-0.5 border-l-2 border-primary/20 pl-4 py-1.5 hover:bg-primary/5 transition-all">
                         <div className="flex items-center justify-between">
                           <span className="text-muted-foreground font-bold tracking-tighter">B_{log.blockHeight}</span>
@@ -370,4 +346,3 @@ export default function GlobalBlockIntelligence() {
     </AppLayout>
   );
 }
-

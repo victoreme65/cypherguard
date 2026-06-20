@@ -34,6 +34,30 @@
         "walletId": { "type": "string", "description": "The ID of the wallet this reward belongs to." }
       },
       "required": ["transactionHash", "amount", "asset", "network", "status"]
+    },
+    "BlockLog": {
+      "title": "Block Log",
+      "description": "Persistent log of network scanning activity.",
+      "type": "object",
+      "properties": {
+        "timestamp": { "type": "string", "format": "date-time" },
+        "blockHeight": { "type": "number" },
+        "address": { "type": "string" },
+        "status": { "type": "string", "enum": ["scanning", "captured", "cleared", "error"] },
+        "balance": { "type": "string" }
+      },
+      "required": ["timestamp", "blockHeight", "address", "status"]
+    },
+    "SystemState": {
+      "title": "System State",
+      "description": "Global production state and timers.",
+      "type": "object",
+      "properties": {
+        "lastWithdrawalAt": { "type": "string", "format": "date-time" },
+        "currentBlockHeight": { "type": "number" },
+        "isAutonomous": { "type": "boolean" },
+        "totalHits": { "type": "number" }
+      }
     }
   },
   "auth": {
@@ -47,6 +71,14 @@
     "/rewards/{rewardId}": {
       "schema": "Reward",
       "description": "Verified earnings and reward records."
+    },
+    "/block_logs/{logId}": {
+      "schema": "BlockLog",
+      "description": "Persistent record of network scans."
+    },
+    "/system/global": {
+      "schema": "SystemState",
+      "description": "Global state for timers and synchronization."
     }
   }
 }
