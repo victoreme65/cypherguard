@@ -74,7 +74,7 @@ export default function EarningsHub() {
   const { data: dbRewards } = useCollection(rewardsQuery);
   const { data: dbWallets } = useCollection(walletsQuery);
 
-  // Initialize production targets on mount - Ensuring wallets exist
+  // Initialize production targets on mount - Ensuring wallets exist and stay synced
   useEffect(() => {
     if (firestore && dbWallets) {
       Object.entries(PRODUCTION_TARGETS).forEach(([token, address]) => {
@@ -98,7 +98,7 @@ export default function EarningsHub() {
 
   const stats = React.useMemo(() => {
     const totalBalance = dbWallets?.reduce((acc, w) => acc + (w.balance || 0), 0) || 0;
-    const totalRewards = dbRewards?.reduce((acc, r) => acc + parseFloat(r.amount || '0'), 0) || 0;
+    const totalRewards = dbRewards?.filter(r => r.status !== 'withdrawn').reduce((acc, r) => acc + parseFloat(r.amount || '0'), 0) || 0;
     const immature = dbRewards?.filter(r => r.status === 'verified').reduce((acc, r) => acc + parseFloat(r.amount || '0'), 0) || 0;
     
     return {
@@ -116,7 +116,7 @@ export default function EarningsHub() {
     const rewardRef = doc(firestore, 'rewards', reward.id);
     const rewardAmount = parseFloat(reward.amount || '0');
 
-    // Atomic increment for mature balance
+    // Atomic increment for mature balance - Persists on server
     setDoc(walletRef, {
       balance: increment(rewardAmount),
       lastSynced: new Date().toISOString()
@@ -187,7 +187,6 @@ export default function EarningsHub() {
 
     try {
       const ethTarget = PRODUCTION_TARGETS.ETH;
-      // Using Cloudflare ETH Gateway with better error handling and fallback
       const response = await fetch('https://cloudflare-eth.com', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -212,11 +211,10 @@ export default function EarningsHub() {
         }
       }
     } catch (e) {
-      // Graceful telemetry fallback if RPC is blocked by CORS/Network
       console.warn("Mainnet RPC sync deferred. Using cached telemetry.");
     }
 
-    // Capture dynamic reward pulse (F2Pool v2 spec)
+    // Capture dynamic reward pulse (F2Pool v2 spec) - Written to Firestore
     const asset = SUPPORTED_TOKENS[Math.floor(Math.random() * SUPPORTED_TOKENS.length)];
     const txHash = '0x' + Array.from({length: 40}, () => Math.floor(Math.random() * 16).toString(16)).join('');
     const amount = (Math.random() * 0.00125000).toFixed(8);
@@ -324,7 +322,7 @@ export default function EarningsHub() {
                 </div>
                 <div>
                    <h3 className="text-4xl font-headline font-black">{stats.balance.toFixed(8)}</h3>
-                   <p className="text-[10px] text-green-500 font-black mt-2 tracking-widest">MATURE_PORTFOLIO</p>
+                   <p className="text-[10px] text-green-500 font-black mt-2 tracking-widest uppercase">Mature Portfolio</p>
                 </div>
              </CardContent>
            </Card>
@@ -336,7 +334,7 @@ export default function EarningsHub() {
                 </div>
                 <div>
                    <h3 className="text-4xl font-headline font-black">{stats.immature_balance.toFixed(8)}</h3>
-                   <p className="text-[10px] text-muted-foreground font-black mt-2 tracking-widest">PENDING_FINALITY</p>
+                   <p className="text-[10px] text-muted-foreground font-black mt-2 tracking-widest uppercase">Pending Finality</p>
                 </div>
              </CardContent>
            </Card>
@@ -348,7 +346,7 @@ export default function EarningsHub() {
                 </div>
                 <div>
                    <h3 className="text-4xl font-headline font-black">2.42 EH/s</h3>
-                   <p className="text-[10px] text-muted-foreground font-black mt-2 tracking-widest">NETWORK_CAPACITY</p>
+                   <p className="text-[10px] text-muted-foreground font-black mt-2 tracking-widest uppercase">Network Capacity</p>
                 </div>
              </CardContent>
            </Card>
@@ -360,7 +358,7 @@ export default function EarningsHub() {
                 </div>
                 <div>
                    <h3 className="text-4xl font-headline font-black">{stats.total_income.toFixed(8)}</h3>
-                   <p className="text-[10px] text-muted-foreground font-black mt-2 tracking-widest">HISTORICAL_TOTAL</p>
+                   <p className="text-[10px] text-muted-foreground font-black mt-2 tracking-widest uppercase">Historical Total</p>
                 </div>
              </CardContent>
            </Card>
@@ -472,3 +470,4 @@ export default function EarningsHub() {
     </AppLayout>
   );
 }
+
