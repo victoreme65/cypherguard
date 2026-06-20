@@ -88,9 +88,9 @@ export default function Dashboard() {
         <Card className="col-span-12 lg:col-span-8 bg-card border-border/50 shadow-2xl rounded-[2.5rem] border-t-4 border-t-primary">
           <CardHeader className="flex flex-row items-center justify-between p-10 pb-4">
             <div>
-              <p className="text-[10px] font-black text-muted-foreground uppercase tracking-[0.3em] flex items-center gap-2">
-                <Activity className="w-3 h-3 text-primary" /> Aggregate Mature Portfolio
-              </p>
+              <div className="text-[10px] font-black text-muted-foreground uppercase tracking-[0.3em] flex items-center gap-2">
+                <Activity className="w-3 h-3 text-primary" /> Production Mature Portfolio
+              </div>
               <h3 className="text-6xl font-headline font-black mt-4 tracking-tighter">
                 {walletsLoading ? '...' : totalBalance.toFixed(6)} <span className="text-primary text-2xl tracking-widest font-black ml-2 uppercase">Units</span>
               </h3>
@@ -100,7 +100,7 @@ export default function Dashboard() {
                 <Cpu className="w-3.5 h-3.5 mr-2 animate-spin-slow" /> NETWORK_LIVE
               </Badge>
               <Badge variant="outline" className="text-[9px] text-primary border-primary/30 flex items-center gap-2 px-3 py-1 rounded-lg font-black uppercase tracking-tighter">
-                <LinkIcon className="w-2.5 h-2.5" /> BIP-44 Master Identity
+                <LinkIcon className="w-2.5 h-2.5" /> Deterministic Identity
               </Badge>
             </div>
           </CardHeader>
@@ -141,7 +141,7 @@ export default function Dashboard() {
         <Card className="col-span-12 lg:col-span-4 bg-card border-border/50 overflow-hidden flex flex-col rounded-[2.5rem] shadow-2xl">
           <CardHeader className="bg-primary/5 border-b border-border/50 p-10 py-8">
             <CardTitle className="text-xl font-headline font-black flex items-center gap-3">
-              <Fingerprint className="w-6 h-6 text-primary" /> Multi-Chain Anchor
+              <Fingerprint className="w-6 h-6 text-primary" /> Master Security Anchor
             </CardTitle>
           </CardHeader>
           <CardContent className="space-y-8 p-10 flex-1 flex flex-col justify-center">
@@ -167,7 +167,7 @@ export default function Dashboard() {
               <Badge className="bg-green-500 text-white border-none text-[9px] px-3 py-1 rounded-full font-black">ACTIVE</Badge>
             </div>
             <div className="mt-auto pt-6 text-[10px] text-muted-foreground font-bold italic leading-tight text-center tracking-widest opacity-40 uppercase">
-              BIP-44 Autonomous Hierarchy Enabled
+              BIP-44 Autonomous Logic Enabled
             </div>
           </CardContent>
         </Card>
@@ -175,7 +175,7 @@ export default function Dashboard() {
         <Card className="col-span-12 bg-card border-border/50 overflow-hidden shadow-2xl rounded-[2.5rem]">
           <CardHeader className="flex flex-row items-center justify-between p-10 border-b border-border/50">
             <CardTitle className="text-2xl font-headline font-black flex items-center gap-4">
-              <BarChart3 className="w-8 h-8 text-primary" /> Production Portfolio Allocation
+              <BarChart3 className="w-8 h-8 text-primary" /> Live Portfolio Allocation
             </CardTitle>
             <Badge variant="outline" className="border-primary/20 text-primary font-black px-4 py-1.5 rounded-xl uppercase tracking-widest text-[10px]">VERIFIED_LEDGER</Badge>
           </CardHeader>
@@ -204,7 +204,9 @@ export default function Dashboard() {
                           <div className="flex items-center gap-4">
                             <span className="font-black text-lg text-foreground">{wallet.label}</span>
                             {wallet.isMaster && (
-                              <Badge className="text-[9px] bg-green-500/10 text-green-500 border-green-500/20 px-2 py-0.5 uppercase font-black tracking-widest">Master</Badge>
+                              <div className="flex items-center gap-2">
+                                <Badge className="text-[9px] bg-green-500/10 text-green-500 border-green-500/20 px-2 py-0.5 uppercase font-black tracking-widest">Master</Badge>
+                              </div>
                             )}
                           </div>
                         </div>
@@ -231,7 +233,7 @@ export default function Dashboard() {
                       <td colSpan={4} className="px-10 py-32 text-center">
                         <div className="flex flex-col items-center gap-8 opacity-10">
                           <Network className="w-24 h-24 animate-pulse" />
-                          <p className="text-xl font-black uppercase tracking-[0.5em]">Synchronizing Master Identity...</p>
+                          <p className="text-xl font-black uppercase tracking-[0.5em]">Establishing Network Link...</p>
                         </div>
                       </td>
                     </tr>
