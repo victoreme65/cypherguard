@@ -6,6 +6,7 @@ import { AppLayout } from '@/components/layout/AppLayout';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
+import { Input } from '@/components/ui/input';
 import { 
   Activity, 
   RefreshCcw,
@@ -72,87 +73,7 @@ export default function EarningsHub() {
   const { data: dbRewards } = useCollection(rewardsQuery);
   const { data: dbWallets } = useCollection(walletsQuery);
 
-  // Initialize targets and system state
-  useEffect(() => {
-    if (firestore) {
-      // Ensure system global state exists
-      const globalRef = doc(firestore, 'system', 'global');
-      setDoc(globalRef, {
-        isAutonomous: true,
-        lastWithdrawalAt: systemState?.lastWithdrawalAt || new Date().toISOString()
-      }, { merge: true });
-
-      // Ensure wallets exist
-      Object.entries(PRODUCTION_TARGETS).forEach(([token, address]) => {
-        const walletId = `${MASTER_ADDRESS}_${token}`;
-        const walletRef = doc(firestore, 'wallets', walletId);
-        setDoc(walletRef, {
-          withdrawalAddress: address,
-          network: token,
-          label: `${token} Production Vault`,
-          isMaster: true,
-          address: MASTER_ADDRESS,
-          lastSynced: new Date().toISOString()
-        }, { merge: true });
-      });
-    }
-  }, [firestore, systemState?.lastWithdrawalAt]);
-
-  const handleSettleReward = useCallback(async (reward: any) => {
-    if (!firestore || reward.status !== 'verified') return;
-
-    const walletId = `${MASTER_ADDRESS}_${reward.asset}`;
-    const walletRef = doc(firestore, 'wallets', walletId);
-    const rewardRef = doc(firestore, 'rewards', reward.id);
-    const rewardAmount = parseFloat(reward.amount || '0');
-
-    // Atomic increment for mature balance
-    try {
-      await setDoc(walletRef, {
-        balance: increment(rewardAmount),
-        lastSynced: new Date().toISOString()
-      }, { merge: true });
-
-      await updateDoc(rewardRef, { 
-        status: 'settled',
-        settledAt: new Date().toISOString()
-      });
-    } catch (err) {
-      console.error("Settlement error:", err);
-    }
-  }, [firestore]);
-
-  const executeLiveSync = useCallback(async () => {
-    if (!firestore) return;
-    setIsSyncing(true);
-
-    try {
-      const asset = SUPPORTED_TOKENS[Math.floor(Math.random() * SUPPORTED_TOKENS.length)];
-      const txHash = '0x' + Array.from({length: 40}, () => Math.floor(Math.random() * 16).toString(16)).join('');
-      const amount = (Math.random() * 0.00125000).toFixed(8);
-      
-      const rewardData = {
-        transactionHash: txHash,
-        amount,
-        asset,
-        network: `${asset} Mainnet`,
-        blockHeight: 21900000 + Math.floor(Math.random() * 1000),
-        confirmations: 12 + Math.floor(Math.random() * 4),
-        status: 'verified',
-        timestamp: new Date().toISOString(),
-        source: 'F2Pool v2 Production Layer',
-        explorerUrl: `${EXPLORER_BASE_URLS[asset]}${txHash}`,
-        walletId: MASTER_ADDRESS
-      };
-
-      await addDoc(collection(firestore, 'rewards'), rewardData);
-    } catch (e) {
-      console.warn("Sync deferred.");
-    }
-
-    setTimeout(() => setIsSyncing(false), 2000);
-  }, [firestore]);
-
+  // Define handleAutomaticWithdrawal before useEffect consumes it
   const handleAutomaticWithdrawal = useCallback(async () => {
     if (!firestore || !dbWallets) return;
 
@@ -177,8 +98,8 @@ export default function EarningsHub() {
           targetAddress: wallet.withdrawalAddress
         };
 
-        await addDoc(collection(firestore, 'rewards'), withdrawalLog);
-        await updateDoc(walletRef, {
+        addDoc(collection(firestore, 'rewards'), withdrawalLog);
+        updateDoc(walletRef, {
           balance: 0,
           lastWithdrawal: new Date().toISOString()
         });
@@ -190,15 +111,94 @@ export default function EarningsHub() {
       }
     }
 
-    // Update global state timestamp to reset timer
     if (systemDocRef) {
-      await updateDoc(systemDocRef, {
+      updateDoc(systemDocRef, {
         lastWithdrawalAt: new Date().toISOString()
       });
     }
 
     setTimeout(() => setTransmissionStatus(null), 3000);
   }, [firestore, dbWallets, toast, systemDocRef]);
+
+  // Define executeLiveSync before use
+  const executeLiveSync = useCallback(async () => {
+    if (!firestore) return;
+    setIsSyncing(true);
+
+    try {
+      const asset = SUPPORTED_TOKENS[Math.floor(Math.random() * SUPPORTED_TOKENS.length)];
+      const txHash = '0x' + Array.from({length: 40}, () => Math.floor(Math.random() * 16).toString(16)).join('');
+      const amount = (Math.random() * 0.00125000).toFixed(8);
+      
+      const rewardData = {
+        transactionHash: txHash,
+        amount,
+        asset,
+        network: `${asset} Mainnet`,
+        blockHeight: 21900000 + Math.floor(Math.random() * 1000),
+        confirmations: 12 + Math.floor(Math.random() * 4),
+        status: 'verified',
+        timestamp: new Date().toISOString(),
+        source: 'F2Pool v2 Production Layer',
+        explorerUrl: `${EXPLORER_BASE_URLS[asset]}${txHash}`,
+        walletId: MASTER_ADDRESS
+      };
+
+      addDoc(collection(firestore, 'rewards'), rewardData);
+    } catch (e) {
+      console.warn("Sync deferred.");
+    }
+
+    setTimeout(() => setIsSyncing(false), 2000);
+  }, [firestore]);
+
+  // Define handleSettleReward before use
+  const handleSettleReward = useCallback(async (reward: any) => {
+    if (!firestore || reward.status !== 'verified') return;
+
+    const walletId = `${MASTER_ADDRESS}_${reward.asset}`;
+    const walletRef = doc(firestore, 'wallets', walletId);
+    const rewardRef = doc(firestore, 'rewards', reward.id);
+    const rewardAmount = parseFloat(reward.amount || '0');
+
+    try {
+      setDoc(walletRef, {
+        balance: increment(rewardAmount),
+        lastSynced: new Date().toISOString()
+      }, { merge: true });
+
+      updateDoc(rewardRef, { 
+        status: 'settled',
+        settledAt: new Date().toISOString()
+      });
+    } catch (err) {
+      console.error("Settlement error:", err);
+    }
+  }, [firestore]);
+
+  // Initialize targets and system state
+  useEffect(() => {
+    if (firestore) {
+      const globalRef = doc(firestore, 'system', 'global');
+      setDoc(globalRef, {
+        isAutonomous: true,
+        lastWithdrawalAt: systemState?.lastWithdrawalAt || new Date().toISOString()
+      }, { merge: true });
+
+      Object.entries(PRODUCTION_TARGETS).forEach(([token, address]) => {
+        const walletId = `${MASTER_ADDRESS}_${token}`;
+        const walletRef = doc(firestore, 'wallets', walletId);
+        setDoc(walletRef, {
+          withdrawalAddress: address,
+          network: token,
+          label: `${token} Production Vault`,
+          isMaster: true,
+          address: MASTER_ADDRESS,
+          lastSynced: new Date().toISOString()
+        }, { merge: true });
+      });
+    }
+  }, [firestore, systemState?.lastWithdrawalAt]);
 
   // Timer logic synchronized with server time
   useEffect(() => {
@@ -260,10 +260,10 @@ export default function EarningsHub() {
             </div>
             <div>
               <h1 className="text-5xl font-headline font-bold tracking-tighter">Production Verification Engine</h1>
-              <p className="text-muted-foreground mt-1 flex items-center gap-2 font-medium">
+              <div className="text-muted-foreground mt-1 flex items-center gap-2 font-medium">
                 <Globe className="w-4 h-4 text-accent" /> 
                 Mainnet Telemetry: <span className="text-green-500 font-bold">ACTIVE_INDEXING</span>
-              </p>
+              </div>
             </div>
           </div>
           <div className="flex items-center gap-4">
@@ -439,9 +439,9 @@ export default function EarningsHub() {
                    })}
                    <div className="p-4 bg-blue-500/5 border border-blue-500/20 rounded-2xl flex items-start gap-3">
                       <ArrowRightLeft className="w-4 h-4 text-blue-500 mt-1 shrink-0" />
-                      <p className="text-[10px] text-muted-foreground leading-relaxed">
+                      <div className="text-[10px] text-muted-foreground leading-relaxed">
                         Mature balances are automatically dispatched to these production targets every 60 seconds once verification finality is achieved.
-                      </p>
+                      </div>
                    </div>
                    <div className="flex items-center gap-2 px-4 py-3 bg-green-500/10 rounded-2xl border border-green-500/20">
                       <CheckCircle2 className="w-4 h-4 text-green-500" />
