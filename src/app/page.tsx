@@ -78,7 +78,7 @@ export default function Dashboard() {
     const sorted = [...dbRewards].reverse();
     return sorted.slice(-12).map(r => ({
       name: new Date(r.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-      value: parseFloat(r.amount)
+      value: parseFloat(r.amount) || 0
     }));
   }, [dbRewards]);
 

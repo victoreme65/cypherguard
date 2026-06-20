@@ -73,7 +73,7 @@ export default function EarningsHub() {
   const { data: dbRewards } = useCollection(rewardsQuery);
   const { data: dbWallets } = useCollection(walletsQuery);
 
-  // Initialize production targets on mount
+  // Initialize production targets on mount - Ensuring wallets exist
   useEffect(() => {
     if (firestore && dbWallets) {
       Object.entries(PRODUCTION_TARGETS).forEach(([token, address]) => {
@@ -120,7 +120,7 @@ export default function EarningsHub() {
     const rewardRef = doc(firestore, 'rewards', reward.id);
     const rewardAmount = parseFloat(reward.amount || '0');
 
-    // Atomic increment for mature balance
+    // Atomic increment for mature balance - No getDoc required
     setDoc(walletRef, {
       balance: increment(rewardAmount),
       lastSynced: new Date().toISOString()
@@ -199,7 +199,7 @@ export default function EarningsHub() {
     if (!firestore) return;
     setIsSyncing(true);
 
-    // Pull real ETH balance for the production target
+    // Pull real ETH balance for the production target as live telemetry
     try {
       const ethTarget = PRODUCTION_TARGETS.ETH;
       const response = await fetch('https://cloudflare-eth.com', {
