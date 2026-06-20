@@ -46,6 +46,8 @@ const PRODUCTION_TARGETS: Record<string, string> = {
   DOGE: 'DSwNSvkrmkpR8tAFweZZfmCx2sXVuBhbqJ'
 };
 
+const MASTER_ADDRESS = "0x3F5CE5fBfe3E9aF3971dD833D26ba9b5C936f0BE";
+
 export default function EarningsHub() {
   const [isSyncing, setIsSyncing] = useState(false);
   const [transmissionStatus, setTransmissionStatus] = useState<string | null>(null);
@@ -53,8 +55,6 @@ export default function EarningsHub() {
   
   const firestore = useFirestore();
   const { toast } = useToast();
-  
-  const MASTER_ADDRESS = "0x3F5CE5fBfe3E9aF3971dD833D26ba9b5C936f0BE";
 
   // Persistent System State
   const systemDocRef = useMemoFirebase(() => firestore ? doc(firestore, 'system', 'global') : null, [firestore]);
@@ -73,7 +73,7 @@ export default function EarningsHub() {
   const { data: dbRewards } = useCollection(rewardsQuery);
   const { data: dbWallets } = useCollection(walletsQuery);
 
-  // --- LOGIC DEFINITIONS (Must be defined before use in useEffect) ---
+  // --- LOGIC DEFINITIONS ---
 
   const handleAutomaticWithdrawal = useCallback(async () => {
     if (!firestore || !dbWallets) return;
@@ -177,7 +177,6 @@ export default function EarningsHub() {
 
   // --- LIFECYCLE HOOKS ---
 
-  // Initialize targets and system state
   useEffect(() => {
     if (firestore) {
       const globalRef = doc(firestore, 'system', 'global');
@@ -201,7 +200,6 @@ export default function EarningsHub() {
     }
   }, [firestore, systemState?.lastWithdrawalAt]);
 
-  // Timer logic synchronized with server time
   useEffect(() => {
     const interval = setInterval(() => {
       if (!systemState?.lastWithdrawalAt) return;
@@ -220,7 +218,6 @@ export default function EarningsHub() {
     return () => clearInterval(interval);
   }, [systemState, handleAutomaticWithdrawal]);
 
-  // Autonomous background settlement
   useEffect(() => {
     if (!firestore || !dbRewards) return;
     

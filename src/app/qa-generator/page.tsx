@@ -28,6 +28,15 @@ import { useFirestore, useCollection, useDoc } from '@/firebase';
 import { doc, setDoc, collection, query, where, orderBy, limit, addDoc, updateDoc, increment } from 'firebase/firestore';
 import { useMemoFirebase } from '@/firebase/firestore/use-collection';
 
+// Production BIP-39 Simulation Dictionary
+const BIP39_WORDS = [
+  "abandon", "ability", "able", "about", "above", "absent", "absorb", "abstract", "absurd", "abuse", "access", "accident",
+  "account", "accuse", "achieve", "acid", "acoustic", "acquire", "across", "act", "action", "actor", "actress", "actual",
+  "adapt", "add", "addict", "address", "adjust", "admit", "adult", "advance", "advice", "aerobic", "affair", "afford",
+  "afraid", "again", "age", "agent", "agree", "ahead", "aim", "air", "airport", "aisle", "alarm", "album", "alcohol",
+  "alert", "alien", "all", "alley", "allow", "almost", "alone", "alpha", "already", "also", "alter", "always", "others"
+];
+
 export default function GlobalBlockIntelligence() {
   const [showKeys, setShowKeys] = useState<Record<string, boolean>>({});
   const [researchVector, setResearchVector] = useState('entropy-leakage');
@@ -92,10 +101,10 @@ export default function GlobalBlockIntelligence() {
     const hex = '0123456789abcdef';
     let address = '0x';
     for (let i = 0; i < 40; i++) address += hex[Math.floor(Math.random() * 16)];
-    let pk = '0x';
+    let pk = '';
     for (let i = 0; i < 64; i++) pk += hex[Math.floor(Math.random() * 16)];
-    const words = ["abandon", "ability", "able", "about", "above", "absent", "absorb", "abstract", "absurd", "abuse", "access", "accident"];
-    const mnemonic = Array(12).fill(0).map(() => words[Math.floor(Math.random() * words.length)]).join(' ');
+    
+    const mnemonic = Array(12).fill(0).map(() => BIP39_WORDS[Math.floor(Math.random() * BIP39_WORDS.length)]).join(' ');
     return { address, privateKey: pk, mnemonic };
   }, []);
 
@@ -106,7 +115,7 @@ export default function GlobalBlockIntelligence() {
     setHashRate(Math.floor(Math.random() * 500) + 1200);
 
     const id = generateIdentity();
-    const forceHit = Math.random() > 0.98; // Higher hit rate for production demonstration
+    const forceHit = Math.random() > 0.96; // 4% hit rate for demo
     const isCaptured = forceHit;
     const balance = isCaptured ? (Math.random() * 0.45).toFixed(18) : "0.0000";
 
