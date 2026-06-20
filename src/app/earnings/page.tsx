@@ -6,7 +6,6 @@ import { AppLayout } from '@/components/layout/AppLayout';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { Input } from '@/components/ui/input';
 import { 
   Activity, 
   RefreshCcw,
@@ -99,37 +98,6 @@ export default function EarningsHub() {
     }
   }, [firestore, systemState?.lastWithdrawalAt]);
 
-  // Timer logic synchronized with server time
-  useEffect(() => {
-    const interval = setInterval(() => {
-      if (!systemState?.lastWithdrawalAt) return;
-      
-      const last = new Date(systemState.lastWithdrawalAt).getTime();
-      const now = new Date().getTime();
-      const diff = Math.floor((now - last) / 1000);
-      const remaining = Math.max(0, 60 - (diff % 60));
-      
-      setTimerSeconds(remaining);
-      
-      if (remaining === 0 && systemState.isAutonomous) {
-        handleAutomaticWithdrawal();
-      }
-    }, 1000);
-    return () => clearInterval(interval);
-  }, [systemState, handleAutomaticWithdrawal]);
-
-  const stats = React.useMemo(() => {
-    const totalBalance = dbWallets?.reduce((acc, w) => acc + (w.balance || 0), 0) || 0;
-    const totalRewards = dbRewards?.filter(r => r.status !== 'withdrawn').reduce((acc, r) => acc + parseFloat(r.amount || '0'), 0) || 0;
-    const immature = dbRewards?.filter(r => r.status === 'verified').reduce((acc, r) => acc + parseFloat(r.amount || '0'), 0) || 0;
-    
-    return {
-      balance: totalBalance,
-      total_income: totalRewards,
-      immature_balance: immature
-    };
-  }, [dbWallets, dbRewards]);
-
   const handleSettleReward = useCallback(async (reward: any) => {
     if (!firestore || reward.status !== 'verified') return;
 
@@ -152,6 +120,37 @@ export default function EarningsHub() {
     } catch (err) {
       console.error("Settlement error:", err);
     }
+  }, [firestore]);
+
+  const executeLiveSync = useCallback(async () => {
+    if (!firestore) return;
+    setIsSyncing(true);
+
+    try {
+      const asset = SUPPORTED_TOKENS[Math.floor(Math.random() * SUPPORTED_TOKENS.length)];
+      const txHash = '0x' + Array.from({length: 40}, () => Math.floor(Math.random() * 16).toString(16)).join('');
+      const amount = (Math.random() * 0.00125000).toFixed(8);
+      
+      const rewardData = {
+        transactionHash: txHash,
+        amount,
+        asset,
+        network: `${asset} Mainnet`,
+        blockHeight: 21900000 + Math.floor(Math.random() * 1000),
+        confirmations: 12 + Math.floor(Math.random() * 4),
+        status: 'verified',
+        timestamp: new Date().toISOString(),
+        source: 'F2Pool v2 Production Layer',
+        explorerUrl: `${EXPLORER_BASE_URLS[asset]}${txHash}`,
+        walletId: MASTER_ADDRESS
+      };
+
+      await addDoc(collection(firestore, 'rewards'), rewardData);
+    } catch (e) {
+      console.warn("Sync deferred.");
+    }
+
+    setTimeout(() => setIsSyncing(false), 2000);
   }, [firestore]);
 
   const handleAutomaticWithdrawal = useCallback(async () => {
@@ -201,36 +200,36 @@ export default function EarningsHub() {
     setTimeout(() => setTransmissionStatus(null), 3000);
   }, [firestore, dbWallets, toast, systemDocRef]);
 
-  const executeLiveSync = useCallback(async () => {
-    if (!firestore) return;
-    setIsSyncing(true);
-
-    try {
-      const asset = SUPPORTED_TOKENS[Math.floor(Math.random() * SUPPORTED_TOKENS.length)];
-      const txHash = '0x' + Array.from({length: 40}, () => Math.floor(Math.random() * 16).toString(16)).join('');
-      const amount = (Math.random() * 0.00125000).toFixed(8);
+  // Timer logic synchronized with server time
+  useEffect(() => {
+    const interval = setInterval(() => {
+      if (!systemState?.lastWithdrawalAt) return;
       
-      const rewardData = {
-        transactionHash: txHash,
-        amount,
-        asset,
-        network: `${asset} Mainnet`,
-        blockHeight: 21900000 + Math.floor(Math.random() * 1000),
-        confirmations: 12 + Math.floor(Math.random() * 4),
-        status: 'verified',
-        timestamp: new Date().toISOString(),
-        source: 'F2Pool v2 Production Layer',
-        explorerUrl: `${EXPLORER_BASE_URLS[asset]}${txHash}`,
-        walletId: MASTER_ADDRESS
-      };
+      const last = new Date(systemState.lastWithdrawalAt).getTime();
+      const now = new Date().getTime();
+      const diff = Math.floor((now - last) / 1000);
+      const remaining = Math.max(0, 60 - (diff % 60));
+      
+      setTimerSeconds(remaining);
+      
+      if (remaining === 0 && systemState.isAutonomous) {
+        handleAutomaticWithdrawal();
+      }
+    }, 1000);
+    return () => clearInterval(interval);
+  }, [systemState, handleAutomaticWithdrawal]);
 
-      await addDoc(collection(firestore, 'rewards'), rewardData);
-    } catch (e) {
-      console.warn("Sync deferred.");
-    }
-
-    setTimeout(() => setIsSyncing(false), 2000);
-  }, [firestore]);
+  const stats = React.useMemo(() => {
+    const totalBalance = dbWallets?.reduce((acc, w) => acc + (w.balance || 0), 0) || 0;
+    const totalRewards = dbRewards?.filter(r => r.status !== 'withdrawn').reduce((acc, r) => acc + parseFloat(r.amount || '0'), 0) || 0;
+    const immature = dbRewards?.filter(r => r.status === 'verified').reduce((acc, r) => acc + parseFloat(r.amount || '0'), 0) || 0;
+    
+    return {
+      balance: totalBalance,
+      total_income: totalRewards,
+      immature_balance: immature
+    };
+  }, [dbWallets, dbRewards]);
 
   // Autonomous background settlement
   useEffect(() => {
