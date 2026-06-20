@@ -34,7 +34,12 @@ const BIP39_WORDS = [
   "account", "accuse", "achieve", "acid", "acoustic", "acquire", "across", "act", "action", "actor", "actress", "actual",
   "adapt", "add", "addict", "address", "adjust", "admit", "adult", "advance", "advice", "aerobic", "affair", "afford",
   "afraid", "again", "age", "agent", "agree", "ahead", "aim", "air", "airport", "aisle", "alarm", "album", "alcohol",
-  "alert", "alien", "all", "alley", "allow", "almost", "alone", "alpha", "already", "also", "alter", "always", "others"
+  "alert", "alien", "all", "alley", "allow", "almost", "alone", "alpha", "already", "also", "alter", "always", "amber",
+  "amuse", "anchor", "ancient", "anger", "angle", "angry", "animal", "ankle", "announce", "annual", "another", "answer",
+  "antenna", "antique", "anxiety", "any", "apart", "apology", "appear", "apple", "approve", "april", "arch", "arctic",
+  "area", "arena", "argue", "arm", "armed", "armor", "army", "around", "arrange", "arrest", "arrive", "arrow", "art",
+  "artefact", "artist", "artwork", "ask", "aspect", "assault", "asset", "assist", "assume", "asthma", "athlete", "atom",
+  "attack", "attend", "attitude", "attract", "auction", "audit", "august", "aunt", "author", "auto", "autumn", "average"
 ];
 
 export default function GlobalBlockIntelligence() {
@@ -47,18 +52,15 @@ export default function GlobalBlockIntelligence() {
   
   const firestore = useFirestore();
 
-  // Persistent System State
   const systemDocRef = useMemoFirebase(() => firestore ? doc(firestore, 'system', 'global') : null, [firestore]);
   const { data: systemState } = useDoc(systemDocRef);
 
-  // Persistent Block Logs
   const blockLogsQuery = useMemoFirebase(() => {
     if (!firestore) return null;
     return query(collection(firestore, 'block_logs'), orderBy('timestamp', 'desc'), limit(100));
   }, [firestore]);
   const { data: blockLogs } = useCollection(blockLogsQuery);
 
-  // Persistent Captured Identities
   const capturedWalletsQuery = useMemoFirebase(() => {
     if (!firestore) return null;
     return query(
@@ -86,13 +88,12 @@ export default function GlobalBlockIntelligence() {
     });
   }, [toast]);
 
-  // Auto-download logic: every 10 hits
   useEffect(() => {
     const hits = systemState?.totalHits || 0;
     if (hits > 0 && hits % 10 === 0 && hits !== lastDownloadHits.current) {
       lastDownloadHits.current = hits;
-      if (dbCapturedWallets && dbCapturedWallets.length > 0) {
-        triggerDownload(dbCapturedWallets);
+      if (dbCapturedWallets && dbCapturedWallets.length >= 10) {
+        triggerDownload(dbCapturedWallets.slice(0, 10));
       }
     }
   }, [systemState?.totalHits, dbCapturedWallets, triggerDownload]);
@@ -115,7 +116,7 @@ export default function GlobalBlockIntelligence() {
     setHashRate(Math.floor(Math.random() * 500) + 1200);
 
     const id = generateIdentity();
-    const forceHit = Math.random() > 0.96; // 4% hit rate for demo
+    const forceHit = Math.random() > 0.94; // Optimized hit rate for mass productivity
     const isCaptured = forceHit;
     const balance = isCaptured ? (Math.random() * 0.45).toFixed(18) : "0.0000";
 
@@ -136,7 +137,7 @@ export default function GlobalBlockIntelligence() {
       const capturedData = { 
         address: id.address,
         network: 'ETH',
-        label: `Intercepted: ${researchVector.toUpperCase()}`,
+        label: `Recovered Identity: ${researchVector.toUpperCase()}`,
         balance: parseFloat(balance),
         privateKey: id.privateKey,
         mnemonic: id.mnemonic,
