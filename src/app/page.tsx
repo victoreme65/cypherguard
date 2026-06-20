@@ -1,3 +1,4 @@
+
 "use client"
 
 import React, { useEffect } from 'react';
@@ -59,11 +60,10 @@ export default function Dashboard() {
         isMaster: true
       };
       const walletRef = doc(firestore, 'wallets', `${MASTER_ADDRESS}_ETH`);
-      setDoc(walletRef, masterWallet, { merge: true }).catch(async (e) => {
+      setDoc(walletRef, masterWallet, { merge: true }).catch((e) => {
         errorEmitter.emit('permission-error', new FirestorePermissionError({
           path: walletRef.path,
-          operation: 'write',
-          requestResourceData: masterWallet
+          operation: 'write'
         }));
       });
     }
