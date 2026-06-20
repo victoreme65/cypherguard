@@ -9,7 +9,6 @@ import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { 
   Activity, 
-  ShieldCheck, 
   RefreshCcw,
   Cpu,
   ExternalLink,
@@ -25,10 +24,8 @@ import {
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useCollection, useFirestore, useDoc } from '@/firebase';
-import { collection, query, orderBy, limit, addDoc, doc, setDoc, updateDoc, increment, Timestamp, serverTimestamp } from 'firebase/firestore';
+import { collection, query, orderBy, limit, addDoc, doc, setDoc, updateDoc, increment } from 'firebase/firestore';
 import { useMemoFirebase } from '@/firebase/firestore/use-collection';
-import { errorEmitter } from '@/firebase/error-emitter';
-import { FirestorePermissionError } from '@/firebase/errors';
 import { useToast } from '@/hooks/use-toast';
 
 const EXPLORER_BASE_URLS: Record<string, string> = {
@@ -119,7 +116,7 @@ export default function EarningsHub() {
       }
     }, 1000);
     return () => clearInterval(interval);
-  }, [systemState]);
+  }, [systemState, handleAutomaticWithdrawal]);
 
   const stats = React.useMemo(() => {
     const totalBalance = dbWallets?.reduce((acc, w) => acc + (w.balance || 0), 0) || 0;
@@ -162,10 +159,8 @@ export default function EarningsHub() {
 
     setTransmissionStatus("Initiating Secure Transmission...");
     
-    let processed = false;
     for (const wallet of dbWallets) {
       if ((wallet.balance || 0) > 0 && wallet.withdrawalAddress) {
-        processed = true;
         const walletRef = doc(firestore, 'wallets', wallet.id);
         const withdrawalAmount = wallet.balance;
         

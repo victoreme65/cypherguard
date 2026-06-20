@@ -6,8 +6,6 @@ import { AppLayout } from '@/components/layout/AppLayout';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { 
-  TrendingUp, 
-  ArrowUpRight, 
   Wallet as WalletIcon, 
   ShieldCheck, 
   BarChart3,
@@ -26,7 +24,7 @@ import {
   XAxis 
 } from 'recharts';
 import { useCollection, useFirestore } from '@/firebase';
-import { collection, query, doc, setDoc, orderBy } from 'firebase/firestore';
+import { collection, query, doc, setDoc, orderBy, limit } from 'firebase/firestore';
 import { useMemoFirebase } from '@/firebase/firestore/use-collection';
 import { errorEmitter } from '@/firebase/error-emitter';
 import { FirestorePermissionError } from '@/firebase/errors';
@@ -43,7 +41,7 @@ export default function Dashboard() {
 
   const rewardsQuery = useMemoFirebase(() => {
     if (!firestore) return null;
-    return query(collection(firestore, 'rewards'), orderBy('timestamp', 'desc'));
+    return query(collection(firestore, 'rewards'), orderBy('timestamp', 'desc'), limit(100));
   }, [firestore]);
 
   const { data: dbWallets, loading: walletsLoading } = useCollection(walletsQuery);
@@ -247,4 +245,3 @@ export default function Dashboard() {
     </AppLayout>
   );
 }
-

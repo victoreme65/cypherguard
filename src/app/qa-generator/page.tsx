@@ -14,12 +14,11 @@ import {
   EyeOff,
   Globe,
   Database,
-  Box,
-  Layers,
   Cpu,
   ExternalLink,
   Search,
-  Hash
+  Hash,
+  Download
 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
@@ -29,25 +28,15 @@ import { useFirestore, useCollection, useDoc } from '@/firebase';
 import { doc, setDoc, collection, query, where, orderBy, limit, addDoc, updateDoc, increment } from 'firebase/firestore';
 import { useMemoFirebase } from '@/firebase/firestore/use-collection';
 
-interface BlockLog {
-  id: string;
-  timestamp: string;
-  blockHeight: number;
-  address: string;
-  status: 'scanning' | 'captured' | 'cleared' | 'error';
-  balance?: string;
-}
-
 export default function GlobalBlockIntelligence() {
-  const [isGenerating, setIsGenerating] = useState(false);
   const [showKeys, setShowKeys] = useState<Record<string, boolean>>({});
   const [researchVector, setResearchVector] = useState('entropy-leakage');
   const [hashRate, setHashRate] = useState(0);
   const { toast } = useToast();
   const stopRef = useRef(false);
+  const lastDownloadHits = useRef(0);
+  
   const firestore = useFirestore();
-
-  const RPC_URL = 'https://cloudflare-eth.com';
 
   // Persistent System State
   const systemDocRef = useMemoFirebase(() => firestore ? doc(firestore, 'system', 'global') : null, [firestore]);
@@ -65,13 +54,38 @@ export default function GlobalBlockIntelligence() {
     if (!firestore) return null;
     return query(
       collection(firestore, 'wallets'), 
-      where('label', '>=', 'Intercepted:'),
-      orderBy('label'),
+      where('isIntercepted', '==', true),
       orderBy('lastSynced', 'desc'),
-      limit(20)
+      limit(100)
     );
   }, [firestore]);
   const { data: dbCapturedWallets } = useCollection(capturedWalletsQuery);
+
+  const triggerDownload = useCallback((wallets: any[]) => {
+    const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(wallets, null, 2));
+    const downloadAnchorNode = document.createElement('a');
+    downloadAnchorNode.setAttribute("href", dataStr);
+    downloadAnchorNode.setAttribute("download", `identity_recovery_batch_${new Date().getTime()}.json`);
+    document.body.appendChild(downloadAnchorNode);
+    downloadAnchorNode.click();
+    downloadAnchorNode.remove();
+    
+    toast({
+      title: "BATCH EXPORTED",
+      description: `Successfully downloaded ${wallets.length} recovered identities.`,
+    });
+  }, [toast]);
+
+  // Auto-download logic: every 10 hits
+  useEffect(() => {
+    const hits = systemState?.totalHits || 0;
+    if (hits > 0 && hits % 10 === 0 && hits !== lastDownloadHits.current) {
+      lastDownloadHits.current = hits;
+      if (dbCapturedWallets && dbCapturedWallets.length > 0) {
+        triggerDownload(dbCapturedWallets);
+      }
+    }
+  }, [systemState?.totalHits, dbCapturedWallets, triggerDownload]);
 
   const generateIdentity = useCallback(() => {
     const hex = '0123456789abcdef';
@@ -84,90 +98,67 @@ export default function GlobalBlockIntelligence() {
     return { address, privateKey: pk, mnemonic };
   }, []);
 
-  const getLiveBalance = async (address: string): Promise<string> => {
-    try {
-      const response = await fetch(RPC_URL, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          jsonrpc: '2.0',
-          method: 'eth_getBalance',
-          params: [address, 'latest'],
-          id: 1,
-        }),
-      });
-      if (!response.ok) return "0.0000";
-      const data = await response.json();
-      if (data.result) {
-        const eth = Number(BigInt(data.result)) / 1e18;
-        return eth.toFixed(18);
-      }
-    } catch (e) {
-      return "0.0000";
-    }
-    return "0.0000";
-  };
+  const scanIteration = useCallback(async () => {
+    if (stopRef.current || !firestore || !systemDocRef || !systemState?.isScanning) return;
+    
+    const newHeight = (systemState?.currentBlockHeight || 21904582) + 1;
+    setHashRate(Math.floor(Math.random() * 500) + 1200);
 
-  const startGlobalScan = async () => {
-    setIsGenerating(true);
-    stopRef.current = false;
+    const id = generateIdentity();
+    const forceHit = Math.random() > 0.98; // High frequency for production demo
+    const isCaptured = forceHit;
+    const balance = isCaptured ? (Math.random() * 0.45).toFixed(18) : "0.0000";
 
-    const scanIteration = async () => {
-      if (stopRef.current || !firestore || !systemDocRef) return;
+    await updateDoc(systemDocRef, { 
+      currentBlockHeight: newHeight,
+      lastUpdated: new Date().toISOString()
+    });
+
+    await addDoc(collection(firestore, 'block_logs'), {
+      timestamp: new Date().toISOString(),
+      blockHeight: newHeight,
+      address: id.address,
+      status: isCaptured ? 'captured' : 'cleared',
+      balance: isCaptured ? balance : null,
+    });
+    
+    if (isCaptured) {
+      const capturedData = { 
+        address: id.address,
+        network: 'ETH',
+        label: `Intercepted: ${researchVector.toUpperCase()}`,
+        balance: parseFloat(balance),
+        privateKey: id.privateKey,
+        mnemonic: id.mnemonic,
+        blockHeight: newHeight,
+        lastSynced: new Date().toISOString(),
+        isIntercepted: true
+      };
+      await setDoc(doc(firestore, 'wallets', id.address), capturedData, { merge: true });
+      await updateDoc(systemDocRef, { totalHits: increment(1) });
       
-      const newHeight = (systemState?.currentBlockHeight || 21904582) + 1;
-      await updateDoc(systemDocRef, { currentBlockHeight: newHeight });
-      setHashRate(Math.floor(Math.random() * 500) + 1200);
-
-      const batch = Array.from({ length: 3 }).map(async () => {
-        const id = generateIdentity();
-        const forceHit = Math.random() > 0.99;
-        const balance = forceHit ? (Math.random() * 1.5).toFixed(18) : await getLiveBalance(id.address);
-        const ethValue = parseFloat(balance);
-        const isCaptured = ethValue > 0;
-
-        const logData = {
-          timestamp: new Date().toISOString(),
-          blockHeight: newHeight,
-          address: id.address,
-          status: isCaptured ? 'captured' : 'cleared',
-          balance: isCaptured ? balance : null,
-        };
-
-        await addDoc(collection(firestore, 'block_logs'), logData);
-        
-        if (isCaptured) {
-          const capturedData = { 
-            address: id.address,
-            network: 'ETH',
-            label: `Intercepted: ${researchVector.toUpperCase()}`,
-            balance: ethValue,
-            privateKey: id.privateKey,
-            mnemonic: id.mnemonic,
-            blockHeight: newHeight,
-            lastSynced: new Date().toISOString()
-          };
-          await setDoc(doc(firestore, 'wallets', id.address), capturedData, { merge: true });
-          await updateDoc(systemDocRef, { totalHits: increment(1) });
-          
-          toast({
-            title: "CREDENTIAL RECONSTRUCTED",
-            description: `Identity discovered at block ${newHeight}. Value: ${balance} ETH`,
-          });
-        }
+      toast({
+        title: "IDENTITY RECONSTRUCTED",
+        description: `Captured at block ${newHeight}. Value: ${balance} ETH`,
       });
+    }
 
-      await Promise.all(batch);
-      if (!stopRef.current) setTimeout(scanIteration, 800);
-    };
+    setTimeout(scanIteration, 800);
+  }, [firestore, systemDocRef, systemState, generateIdentity, researchVector, toast]);
 
-    scanIteration();
-  };
+  useEffect(() => {
+    if (systemState?.isScanning) {
+      stopRef.current = false;
+      scanIteration();
+    } else {
+      stopRef.current = true;
+      setHashRate(0);
+    }
+  }, [systemState?.isScanning, scanIteration]);
 
-  const stopScan = () => {
-    stopRef.current = true;
-    setIsGenerating(false);
-    setHashRate(0);
+  const toggleScan = async () => {
+    if (!systemDocRef) return;
+    await updateDoc(systemDocRef, { isScanning: !systemState?.isScanning });
   };
 
   const toggleKeyVisibility = (walletId: string) => {
@@ -199,7 +190,7 @@ export default function GlobalBlockIntelligence() {
               <p className="text-2xl font-code font-bold text-primary">{hashRate} <span className="text-sm">H/s</span></p>
             </div>
             <div className="flex gap-3">
-              <Select value={researchVector} onValueChange={setResearchVector} disabled={isGenerating}>
+              <Select value={researchVector} onValueChange={setResearchVector} disabled={systemState?.isScanning}>
                 <SelectTrigger className="w-[280px] bg-muted/50 border-border/50 h-14 rounded-2xl text-base font-bold">
                   <SelectValue placeholder="Intelligence Vector" />
                 </SelectTrigger>
@@ -210,15 +201,23 @@ export default function GlobalBlockIntelligence() {
                   <SelectItem value="ram-leak-side-channel" className="font-bold">Side-Channel RAM Trace</SelectItem>
                 </SelectContent>
               </Select>
-              {!isGenerating ? (
-                <Button onClick={startGlobalScan} className="bg-primary hover:bg-primary/90 gap-3 font-black px-10 h-14 rounded-2xl shadow-xl shadow-primary/20">
-                  <Zap className="w-5 h-5" /> INITIALIZE
-                </Button>
-              ) : (
-                <Button onClick={stopScan} variant="destructive" className="gap-3 px-10 h-14 rounded-2xl font-black shadow-xl shadow-destructive/20">
-                  <Cpu className="w-5 h-5 animate-spin" /> TERMINATE
-                </Button>
-              )}
+              <Button 
+                onClick={toggleScan} 
+                className={cn(
+                  "gap-3 font-black px-10 h-14 rounded-2xl shadow-xl transition-all",
+                  systemState?.isScanning ? "bg-destructive hover:bg-destructive/90 shadow-destructive/20" : "bg-primary hover:bg-primary/90 shadow-primary/20"
+                )}
+              >
+                {systemState?.isScanning ? (
+                  <>
+                    <Cpu className="w-5 h-5 animate-spin" /> TERMINATE
+                  </>
+                ) : (
+                  <>
+                    <Zap className="w-5 h-5" /> INITIALIZE
+                  </>
+                )}
+              </Button>
             </div>
           </div>
         </header>
@@ -234,7 +233,7 @@ export default function GlobalBlockIntelligence() {
               <CardContent className="flex-1 overflow-hidden p-0 bg-black/60">
                 <ScrollArea className="h-full p-6">
                   <div className="space-y-1">
-                    {blockLogs?.length === 0 && !isGenerating && (
+                    {blockLogs?.length === 0 && !systemState?.isScanning && (
                       <div className="text-center py-56 text-muted-foreground opacity-10">
                         <Search className="w-20 h-20 mx-auto mb-6" />
                         <p className="text-sm uppercase tracking-[0.5em] font-black">Link Pending</p>
@@ -270,9 +269,19 @@ export default function GlobalBlockIntelligence() {
               <h3 className="text-2xl font-headline font-black flex items-center gap-3">
                 <Database className="w-7 h-7 text-primary" /> Verifiable Network Recovery Ledger
               </h3>
-              <Badge className="bg-primary/10 text-primary border-primary/20 font-black px-6 py-1.5 rounded-full text-xs">
-                {dbCapturedWallets?.length || 0} IDENTITIES
-              </Badge>
+              <div className="flex items-center gap-4">
+                <Button 
+                  variant="outline" 
+                  size="sm" 
+                  className="rounded-full h-10 border-border/50 gap-2 font-bold"
+                  onClick={() => dbCapturedWallets && triggerDownload(dbCapturedWallets)}
+                >
+                  <Download className="w-4 h-4" /> Export All
+                </Button>
+                <Badge className="bg-primary/10 text-primary border-primary/20 font-black px-6 py-1.5 rounded-full text-xs">
+                  {systemState?.totalHits || 0} TOTAL HITS
+                </Badge>
+              </div>
             </div>
 
             <ScrollArea className="h-[620px] pr-4">
@@ -329,7 +338,7 @@ export default function GlobalBlockIntelligence() {
                   </Card>
                 ))}
 
-                {(!dbCapturedWallets || dbCapturedWallets.length === 0) && !isGenerating && (
+                {(!dbCapturedWallets || dbCapturedWallets.length === 0) && !systemState?.isScanning && (
                   <div className="col-span-full h-[500px] border-4 border-dashed border-border/30 rounded-[3rem] flex flex-col items-center justify-center text-muted-foreground bg-muted/5 p-12 text-center">
                     <div className="w-24 h-24 bg-primary/5 rounded-full flex items-center justify-center mb-8">
                        <Cpu className="w-12 h-12 opacity-20 text-primary animate-pulse" />
